@@ -15,6 +15,25 @@
     let busy = true;
     let error = "";
 
+    const darkTheme = new URL("../styles/smui-dark.css", import.meta.url).href;
+    const lightTheme = new URL("../styles/smui.css", import.meta.url).href;
+    let dark = true;
+    try {
+        dark = localStorage.getItem("thoth.theme") !== "light";
+    } catch {
+        // WebKit may disable storage.
+    }
+    $: document.documentElement.style.colorScheme = dark ? "dark" : "light";
+
+    function toggleTheme() {
+        dark = !dark;
+        try {
+            localStorage.setItem("thoth.theme", dark ? "dark" : "light");
+        } catch {
+            // Keep the selected theme for this session.
+        }
+    }
+
     $: selected = notes.find(note => note.id === page);
     $: importantNotes = notes.filter(note => note.important)
         .sort((a, b) => Date.parse(b.updated_date) - Date.parse(a.updated_date));
@@ -71,10 +90,15 @@
     }
 </script>
 
+<svelte:head>
+    <link rel="stylesheet" href={dark ? darkTheme : lightTheme} />
+</svelte:head>
+
 <main>
     <div class="notes-header">
         <button class="app-header-title" on:click={() => navigate("welcome")}>Thoth Notes</button>
         {#if error}<span role="alert">{error}</span>{/if}
+        <button class="theme-toggle" on:click={toggleTheme}>{dark ? "Light" : "Dark"} mode</button>
     </div>
     <LayoutGrid class="notes-container">
         <Cell span={9}>
@@ -104,10 +128,22 @@
 
 <style>
 .notes-header {
+    display: flex;
+    align-items: center;
     position: fixed;
     top: 0;
     width: 100%;
     padding: 0.1rem;
+}
+
+.theme-toggle {
+    margin: 0 1.25rem 0 auto;
+    background: transparent;
+    color: inherit;
+    border: 1px solid currentColor;
+    border-radius: 1rem;
+    padding: 0.4rem 0.9rem;
+    cursor: pointer;
 }
 
 .app-header-title {

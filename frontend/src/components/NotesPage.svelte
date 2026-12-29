@@ -43,4 +43,15 @@
     .markdown :global(pre) {
         overflow-x: auto;
     }
+    .markdown :global(li.task-item) {
+        list-style: none;
+        margin-left: -1.4rem;
+        line-height: 1.6;
+    }
+    .markdown :global(.task-item input[type="checkbox"]) {
+        vertical-align: middle;
+        margin: 0 0.25rem 0 0;
+        width: 1rem;
+        height: 1rem;
+    }
 </style>
