@@ -20,10 +20,8 @@ export namespace backend {
 	    summary: string;
 	    content: string;
 	    tags: Tag[];
-	    // Go type: time
-	    created_date: any;
-	    // Go type: time
-	    updated_date: any;
+	    created_date: string;
+	    updated_date: string;
 	    important: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -37,8 +35,8 @@ export namespace backend {
 	        this.summary = source["summary"];
 	        this.content = source["content"];
 	        this.tags = this.convertValues(source["tags"], Tag);
-	        this.created_date = this.convertValues(source["created_date"], null);
-	        this.updated_date = this.convertValues(source["updated_date"], null);
+	        this.created_date = source["created_date"];
+	        this.updated_date = source["updated_date"];
 	        this.important = source["important"];
 	    }
 	

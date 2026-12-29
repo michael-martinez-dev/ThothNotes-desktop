@@ -1,104 +1,46 @@
-<div class="solo-demo-container solo-container">
-        <Icon class="material-icons">search</Icon>
-    <Paper class="solo-paper" elevation={6}>
-        <Input
-            bind:value
-            on:keydown={handleKeyDown}
-            placeholder="Search"
-            class="solo-input"
-            />
-        <Icon
-            class="material-icons"
-            on:click={() => value=""}
-            style="cursor: pointer; margin-right: 12px;"
-        >close</Icon>
-    </Paper>
-    <Fab
-        on:click={doSearch}
-        color="primary"
-        mini
-        class="solo-fab"
-        >
-        <Icon
-            class="material-icons"
-            style="color: var(--mdc-theme-on-primary, #fff); cursor: pointer;"
-        >arrow_forward</Icon>
-    </Fab>
-</div>
+<script lang="ts">
+    import { createEventDispatcher } from "svelte";
+    import { mdiArrowRight } from "@mdi/js";
+    import Fab from "@smui/fab";
 
-  <script lang="ts">
-import {
-    Input
-} from '@smui/textfield';
-import Paper from '@smui/paper';
-import Fab from '@smui/fab';
-import {
-    Icon
-} from '@smui/common';
-import {
-    createEventDispatcher
-} from 'svelte';
+    const dispatch = createEventDispatcher();
+    let value = "";
 
-let value = '';
-
-const dispatch = createEventDispatcher();
-
-function doSearch() {
-    dispatch('search', {
-        search: value
-    });
-}
-
-function handleKeyDown(event: CustomEvent | KeyboardEvent) {
-    event = event as KeyboardEvent;
-    if (event.key === 'Enter') {
-        doSearch();
+    function search() {
+        dispatch("search", { search: value });
     }
-}
+
+    function clearIfEmpty(event: Event) {
+        if (!(event.currentTarget as HTMLInputElement).value) {
+            dispatch("search", { search: "" });
+        }
+    }
 </script>
 
+<form on:submit|preventDefault={search}>
+    <input type="search" placeholder="Search" aria-label="Search notes"
+        bind:value on:input={clearIfEmpty} />
+    <Fab type="submit" color="primary" mini aria-label="Search">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path fill="currentColor" d={mdiArrowRight} />
+        </svg>
+    </Fab>
+</form>
+
 <style>
-.solo-demo-container {
-    background-color: var(--mdc-theme-background, #212125);
-    border: 1px solid var(--mdc-theme-text-hint-on-background, rgba(0, 0, 0, 0.1));
-}
+    form {
+        display: flex;
+        gap: 0.4rem;
+        margin: 0.4rem;
+    }
 
-.solo-container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-* :global(.solo-paper) {
-    background-color: var(--mdc-theme-surface, #333);
-    color: var(--mdc-theme-on-surface, #fff);
-    display: flex;
-    align-items: center;
-    flex-grow: 1;
-    max-width: 600px;
-    margin: 2px;
-    padding: 0;
-    height: 36px;
-    border-radius: 24px;
-}
-
-* :global(.solo-paper > *) {
-    display: inline-block;
-    margin: 0 12px;
-}
-
-* :global(.solo-input) {
-    flex-grow: 1;
-    color: var(--mdc-theme-on-surface, #fff);
-}
-
-* :global(.solo-input::placeholder) {
-    color: var(--mdc-theme-on-surface, #fff);
-    opacity: 0.6;
-}
-
-* :global(.solo-fab) {
-    flex-shrink: 0;
-    background-color: var(--mdc-theme-primary, #ff3e00);
-}
+    input {
+        border: 1px solid currentColor;
+        border-radius: 1.5rem;
+        background: transparent;
+        color: inherit;
+        padding: 0 1rem;
+        flex: 1;
+        min-width: 0;
+    }
 </style>

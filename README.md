@@ -11,22 +11,24 @@ and the app is designed to be used offline. \
 - [X] Add a search bar
 - [X] Add tags / topics
 - [X] Separate created and updated dates
-    - [ ] Order by created date
-    - [ ] Order important notes feed by updated date
+    - [X] Order by created date
+    - [X] Order important notes feed by updated date
 - [ ] Add image list
 - [ ] Add related notes list
 - [ ] Export notes to markdown file or pdf
 
-## Bugs / Refactoring
-- [ ] Getting the dates to show up right
-- [ ] When page is up, deleting from list leaves page up until switching pages
-- [ ] clean up tags display into its own component
-- [ ] Tag elements adjust to text size
-- [ ] created at is broken
-- [ ] Break up the note page into components
-- [ ] Create form component for new and update to reduce code duplication
-- [ ] Refactor the database or store to not duplicate tags
-- [ ] Update notes better
+## Saving and editing
+
+Notes and tags are saved together in `notes.db` in your home directory. An edit
+preserves the original creation date. If an older release erased that timestamp,
+the reader shows **Unknown**. Tag names are trimmed and matched exactly, including
+case. Existing duplicate rows are left in place to preserve older associations.
+
+## Checks
+
+Run `go test ./backend/...` for the SQLite regression tests. In `frontend/`, run
+`npm ci`, `npm run check`, and `npm run build`. Once the frontend is built, run
+`go test ./...` from the project root.
 
 ## Development
 ### Requirements
@@ -36,8 +38,8 @@ and the app is designed to be used offline. \
 
 ### Setup
 1. Clone the repo
-2. Run `make run` to start the app in development mode
-- exe will be in the `build/bin` folder
+2. Run `make dev` to start the app in development mode
+- Run `make build` for a debug executable in `build/bin`.
 
 ### Building installer for windows
 1. Run `make prod` to build the app installer

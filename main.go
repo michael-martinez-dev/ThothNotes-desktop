@@ -3,11 +3,12 @@ package main
 import (
 	"embed"
 	"os"
+	"path/filepath"
 
+	log "github.com/sirupsen/logrus"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	log"github.com/sirupsen/logrus"
 
 	"ThothNotes/backend"
 )
@@ -18,11 +19,10 @@ var assets embed.FS
 func main() {
 	userDir, err := os.UserHomeDir()
 	if err != nil {
-		log.Error(err)
-		userDir = ""
+		log.Fatal(err)
 	}
-	// Create an instance of the app structure
-	store := backend.NewStore(userDir + "/notes.db")
+	store := backend.NewStore(filepath.Join(userDir, "notes.db"))
+	defer store.Close()
 	app := backend.NewNotesHandlers(store)
 
 	// Create application with options
@@ -34,7 +34,6 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 1},
-		OnStartup:        app.Startup,
 		Bind: []interface{}{
 			app,
 		},
