@@ -5,13 +5,11 @@
         PrimaryText,
         SecondaryText,
     } from "@smui/list";
-    import { getNotes } from "../utils/Notes";
     import { createEventDispatcher } from 'svelte';
     import type { backend } from "../../wailsjs/go/models";
 
-    export let notes;
+    export let notes: backend.Note[];
 
-    let list: InstanceType<typeof List>;
     let dispatch = createEventDispatcher();
 
     function setActive(value: backend.Note) {
@@ -26,12 +24,11 @@
     <div class="head"><h3>Important Notes</h3></div>
     <List
         class="notes-list"
-        bind:this={list}
         twoLine
         avatarList
         singleSelection
     >
-        {#each notes as item, i}
+        {#each notes as item (item.id)}
             <Item
                 on:SMUI:action={() => (setActive(item))}
             >

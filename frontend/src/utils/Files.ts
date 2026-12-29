@@ -1,21 +1,20 @@
 import { Marked, Renderer } from '@ts-stack/markdown';
 import highlight from 'highlight.js';
+import DOMPurify from 'dompurify';
 
-Marked.setOptions
-    ({
-        renderer: new Renderer,
-        gfm: true,
-        tables: true,
-        breaks: false,
-        pedantic: false,
-        sanitize: false,
-        smartLists: true,
-        smartypants: false,
-        highlight: (code, lang) => {
-            return highlight.highlightAuto(code, [lang]).value;
+Marked.setOptions({
+    renderer: new Renderer(),
+    gfm: true,
+    tables: true,
+    smartLists: true,
+    highlight: (code, lang) => {
+        if (lang && highlight.getLanguage(lang)) {
+            return highlight.highlight(code, { language: lang }).value;
         }
-    });
+        return highlight.highlight(code, { language: 'plaintext' }).value;
+    }
+});
 
 export function formatContent(content: string) {
-    return Marked.parse(content);
+    return DOMPurify.sanitize(Marked.parse(content), { USE_PROFILES: { html: true } });
 }

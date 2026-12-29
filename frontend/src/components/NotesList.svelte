@@ -1,142 +1,69 @@
 <script lang="ts">
-    import Drawer, {
-        AppContent,
-        Content,
-    } from "@smui/drawer";
+    import Drawer, { AppContent, Content } from "@smui/drawer";
     import List, { Item, Text, Separator, Meta } from "@smui/list";
     import IconButton from "@smui/icon-button";
-    import NewNote from "./NewNote.svelte";
-    import NotesPage from "./NotesPage.svelte";
-	import { afterUpdate, createEventDispatcher } from 'svelte';
+    import { mdiDeleteOutline } from "@mdi/js";
+    import { createEventDispatcher } from "svelte";
     import type { backend } from "../../wailsjs/go/models";
     import NoteSearch from "./NoteSearch.svelte";
 
-    export let active: backend.Note;
     export let notes: backend.Note[];
+    export let page: number | "welcome" | "new";
+    export let busy: boolean;
 
-    let displayNotes = notes;
-    console.log(notes);
-    console.log(displayNotes);
-
-    let open = true;
+    const dispatch = createEventDispatcher();
     let search = "";
-    let dispatch = createEventDispatcher();
+    $: query = search.trim().toLowerCase();
+    $: displayNotes = notes.filter(note => !query ||
+        [note.title, note.summary, ...note.tags.map(tag => tag.name)]
+            .some(value => value.toLowerCase().includes(query)));
 
-    function setActive(value: backend.Note) {
-        dispatch ("activate", {
-            page: value
-        });
+    function remove(event: Event, id: number) {
+        event.stopPropagation();
+        dispatch("delete", id);
     }
-
-    function newNote() {
-        dispatch ("new");
-    }
-
-    function resetNotes() {
-        displayNotes = notes;
-    }
-
-    afterUpdate(() => {
-        if (search.length === 0) {
-            resetNotes();
-        }
-    });
-
-    function onSearch(event: CustomEvent<any>) {
-        search = event.detail.search;
-        if (search.length > 0) {
-            console.log("searching...")
-            displayNotes = notes.filter((note) => {
-                return (
-                    note.title
-                        .toLowerCase()
-                        .includes(event.detail.search.toLowerCase()) ||
-                    note.summary
-                        .toLowerCase()
-                        .includes(event.detail.search.toLowerCase()) ||
-                    note.tags
-                        .map((tag) => tag.name)
-                        .join(", ")
-                        .toLowerCase()
-                        .includes(event.detail.search.toLowerCase())
-                );
-            });
-            console.log(notes);
-        } else {
-            console.log("reseting...")
-            resetNotes();
-        }
-    }
-
-    function onSaved() {
-        dispatch ("saved");
-        setTimeout(() => {
-            resetNotes();
-        }, 200);
-    }
-
-    function onUpdate(event: CustomEvent<any>) {
-        dispatch ("update", {
-            note: event.detail.note
-        });
-        setTimeout(() => {
-            resetNotes();
-        }, 200);
-    }
-
-    function onDelete(id: number) {
-        dispatch ("delete", {
-            id: id
-        });
-        setTimeout(() => {
-            resetNotes();
-        }, 200);
-    }
-
 </script>
 
 <div class="drawer-container">
-    <Drawer variant="dismissible" bind:open>
+    <Drawer variant="dismissible" open>
         <Content>
             <List>
-                <Item
-                    href="javascript:void(0)"
-                    on:click={() => newNote()}
-                    activated={active.id === -1}
-                >
+                <Item on:click={() => dispatch("new")} activated={page === "new"}>
                     <Text>New Note</Text>
                 </Item>
                 <Separator />
-                <NoteSearch on:search={(event) => onSearch(event)} />
-                {#each displayNotes as item}
-                    <Item
-                        href="javascript:void(0)"
-                        on:click={() => setActive(item)}
-                        activated={active === item}
-                    >
+                <NoteSearch on:search={event => search = event.detail.search} />
+                {#each displayNotes as item (item.id)}
+                    <Item on:click={() => dispatch("activate", item.id)} activated={page === item.id}>
                         <Text>{item.title}</Text>
                         <Meta>
-                            <IconButton class="material-icons" on:click={() => onDelete(item.id)}
-                                >delete</IconButton
-                              >
-                            </Meta>
+                            <IconButton aria-label={"Delete " + item.title}
+                                disabled={busy} on:click={event => remove(event, item.id)}>
+                                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                                    <path fill="currentColor" d={mdiDeleteOutline} />
+                                </svg>
+                            </IconButton>
+                        </Meta>
                     </Item>
                 {/each}
             </List>
         </Content>
     </Drawer>
-
     <AppContent class="app-content">
-        <main class="main-content">
-            {#if active.title === "New Note"}
-                <NewNote on:saved={() => onSaved()} />
-            {:else}
-                <NotesPage bind:note={active} on:update={(event) => onUpdate(event)} />
-            {/if}
-        </main>
+        <slot />
     </AppContent>
 </div>
 
 <style>
+    .drawer-container {
+        display: flex;
+        height: 100%;
+    }
 
+    .drawer-container :global(.app-content) {
+        flex: 1;
+        min-width: 0;
+        padding: 1rem;
+        overflow: auto;
+    }
 </style>

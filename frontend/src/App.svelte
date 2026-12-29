@@ -1,89 +1,106 @@
 <script lang="ts">
-import {
-    getNotes,
-    updateNote,
-    deleteNote
-} from "./utils/Notes";
-import {
-    onMount
-} from "svelte";
-import type {
-    backend
-} from '../../wailsjs/go/models';
-import NotesFeed from "./components/NotesFeed.svelte";
-import NotesList from "./components/NotesList.svelte";
-import LayoutGrid, {
-    Cell
-} from "@smui/layout-grid";
+    import { onMount } from "svelte";
+    import type { backend } from "../wailsjs/go/models";
+    import { getNotes, addNote, updateNote, deleteNote, type Draft } from "./utils/Notes";
+    import NotesFeed from "./components/NotesFeed.svelte";
+    import NotesList from "./components/NotesList.svelte";
+    import NotesPage from "./components/NotesPage.svelte";
+    import NoteForm from "./components/NoteForm.svelte";
+    import Welcome from "./pages/Welcome.svx";
+    import LayoutGrid, { Cell } from "@smui/layout-grid";
 
-let defaultPage = {
-    id: -1,
-    title: "Welcome",
-};
+    type Page = "welcome" | "new" | number;
+    let page: Page = "welcome";
+    let notes: backend.Note[] = [];
+    let busy = true;
+    let error = "";
 
-let newNotePage = {
-    id: -1,
-    title: "New Note",
-}
+    $: selected = notes.find(note => note.id === page);
+    $: importantNotes = notes.filter(note => note.important)
+        .sort((a, b) => Date.parse(b.updated_date) - Date.parse(a.updated_date));
 
-let active = defaultPage;
-let notes = [] as backend.Note[];
-let importantNotes = [] as backend.Note[];
+    function navigate(next: Page) {
+        if (busy) return;
+        error = "";
+        page = next;
+    }
 
-function GetNotes() {
-    setTimeout(async () => {
-        notes = await getNotes();
-    }, 100);
-}
+    async function loadNotes() {
+        busy = true;
+        try {
+            notes = await getNotes();
+        } catch (err) {
+            error = "Could not load notes: " + err;
+        } finally {
+            busy = false;
+        }
+    }
 
-function DeleteNote(id: number) {
-    deleteNote(id);
-    GetNotes();
-}
+    onMount(() => { loadNotes(); });
 
-function UpdateNote(note: backend.Note) {
-    updateNote(note);
-    GetNotes();
-}
+    async function save(draft: Draft) {
+        if (busy) return;
+        busy = true;
+        error = "";
+        try {
+            const saved = selected ? await updateNote(selected.id, draft) : await addNote(draft);
+            notes = selected
+                ? notes.map(note => note.id === saved.id ? saved : note)
+                : [saved, ...notes];
+            page = saved.id;
+        } catch (err) {
+            error = "Could not save note: " + err;
+        } finally {
+            busy = false;
+        }
+    }
 
-onMount(() => {
-    GetNotes();
-});
-
-$: importantNotes = notes.filter((note) => note.important);
+    async function remove(id: number) {
+        if (busy) return;
+        busy = true;
+        error = "";
+        try {
+            await deleteNote(id);
+            notes = notes.filter(note => note.id !== id);
+            if (page === id) page = "welcome";
+        } catch (err) {
+            error = "Could not delete note: " + err;
+        } finally {
+            busy = false;
+        }
+    }
 </script>
 
 <main>
     <div class="notes-header">
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <h1 class="app-header-title" on:click={ () => active = defaultPage }>Thoth Notes</h1>
+        <button class="app-header-title" on:click={() => navigate("welcome")}>Thoth Notes</button>
+        {#if error}<span role="alert">{error}</span>{/if}
     </div>
-    <div class="notes-container">
-        <LayoutGrid class="notes-container">
-            <Cell span={3}>
-                <div class="notes-list">
-                    <NotesList
-                        bind:active
-                        bind:notes
-                        on:new={() => active = newNotePage}
-                        on:activate={(event) => active=event.detail.page}
-                        on:saved={() => GetNotes()}
-                        on:update={(event) => UpdateNote(event.detail.note)}
-                        on:delete={(event) => DeleteNote(event.detail.id)}
-                        />
-                        </div>
-                        </Cell>
-                        <Cell span={3}>
-                            <div class="notes-feed">
-                                <NotesFeed
-                                    bind:notes={importantNotes}
-                                    on:activate={(event) => active=event.detail.page}
-                                    />
-                                    </div>
-                                    </Cell>
-                                    </LayoutGrid>
-                                    </div>
-                                    </main>
+    <LayoutGrid class="notes-container">
+        <Cell span={9}>
+            <div class="notes-list">
+                <NotesList {notes} {page} {busy} on:new={() => navigate("new")}
+                    on:activate={event => navigate(event.detail)} on:delete={event => remove(event.detail)}>
+                    {#if page === "new"}
+                        <NoteForm {busy} on:save={event => save(event.detail)}
+                            on:cancel={() => navigate("welcome")} />
+                    {:else if selected}
+                        {#key selected}
+                            <NotesPage note={selected} {busy} on:save={event => save(event.detail)} />
+                        {/key}
+                    {:else}
+                        <Welcome />
+                    {/if}
+                </NotesList>
+            </div>
+        </Cell>
+        <Cell span={3}>
+            <div class="notes-feed">
+                <NotesFeed notes={importantNotes} on:activate={event => navigate(event.detail.page.id)} />
+            </div>
+        </Cell>
+    </LayoutGrid>
+</main>
 
 <style>
 .notes-header {
@@ -94,6 +111,9 @@ $: importantNotes = notes.filter((note) => note.important);
 }
 
 .app-header-title {
+    background: transparent;
+    color: inherit;
+    border: 0;
     font-size: 3rem;
     font-weight: 500;
     margin: 0;
@@ -102,9 +122,11 @@ $: importantNotes = notes.filter((note) => note.important);
     cursor: pointer;
 }
 
-.notes-container {
+:global(.notes-container) {
     position: fixed;
     top: 6rem;
+    left: 0;
+    width: 100%;
     height: 100%;
 }
 
@@ -129,7 +151,7 @@ $: importantNotes = notes.filter((note) => note.important);
 }
 
 .notes-list::-webkit-scrollbar-track {
-    -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
 }
 
 .notes-list::-webkit-scrollbar-thumb {
@@ -142,7 +164,7 @@ $: importantNotes = notes.filter((note) => note.important);
 }
 
 .notes-feed::-webkit-scrollbar-track {
-    -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
 }
 
 .notes-feed::-webkit-scrollbar-thumb {
