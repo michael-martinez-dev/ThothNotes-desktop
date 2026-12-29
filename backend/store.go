@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -10,23 +11,28 @@ import (
 )
 
 type Store struct {
-	db      *gorm.DB
-	path    string
-	once    sync.Once
-	openErr error
+	db   *gorm.DB
+	path string
+	mu   sync.Mutex
 }
 
 func NewStore(path string) *Store {
 	return &Store{path: path}
 }
 
-// Wails also runs main when generating bindings. Only open the user's
-// database when the UI makes its first request.
+// Open the database lazily and report failures to the UI.
 func (s *Store) open() error {
-	s.once.Do(func() {
-		s.db, s.openErr = openDatabase(s.path)
-	})
-	return s.openErr
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db != nil {
+		return nil
+	}
+	db, err := openDatabase(s.path)
+	if err != nil {
+		return err
+	}
+	s.db = db
+	return nil
 }
 
 func openDatabase(path string) (*gorm.DB, error) {
@@ -40,11 +46,37 @@ func openDatabase(path string) (*gorm.DB, error) {
 	}
 	// Serialize local writes, including the tag lookup and insert.
 	pool.SetMaxOpenConns(1)
-	if err := db.AutoMigrate(&Note{}, &Tag{}); err != nil {
+	if err := initializeNotebook(db); err != nil {
 		pool.Close()
 		return nil, err
 	}
 	return db, nil
+}
+
+// Wails 3 needs no schema changes. Only create tables for new notebooks.
+// SQLite migrations can rebuild populated tables when their original DDL differs.
+func initializeNotebook(db *gorm.DB) error {
+	var count int
+	if err := db.Raw("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").Scan(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return db.Transaction(func(tx *gorm.DB) error {
+			return tx.AutoMigrate(&Note{}, &Tag{})
+		})
+	}
+	// Resolve every column without loading any rows or modifying an existing file.
+	rows, err := db.Raw(`
+		SELECT n.id, n.title, n.summary, n.content, n.created_date, n.updated_date,
+		       n.important, t.id, t.name
+		FROM notes n
+		LEFT JOIN note_tags nt ON nt.note_id = n.id
+		LEFT JOIN tags t ON t.id = nt.tag_id
+		LIMIT 0`).Rows()
+	if err != nil {
+		return fmt.Errorf("incompatible notes.db schema: %w", err)
+	}
+	return rows.Close()
 }
 
 func (s *Store) Close() error {

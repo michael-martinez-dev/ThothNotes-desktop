@@ -3,109 +3,31 @@
   "tasks": [
     {
       "label": "build",
-      "type": "shell",
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "env": {
-          "CGO_ENABLED": "1"
-        }
-      },
-      "osx": {
-        "options": {
-          "env": {
-            "CGO_CFLAGS": "-mmacosx-version-min=10.13",
-            "CGO_LDFLAGS": "-framework UniformTypeIdentifiers -mmacosx-version-min=10.13"
-          }
-        }
-      },
-      "windows": {
-        "options": {
-          "env": {
-            "CGO_ENABLED": "0"
-          }
-        }
-      },
-      "command": "go",
+      "type": "process",
+      "command": "wails3",
       "args": [
-        "build",
-        "-tags",
-        "production,desktop",
-        "-gcflags",
-        "all=-N -l",
-        "-o",
-        "build/bin/thothnotes-desktop.exe"
-      ]
+        "build"
+      ],
+      "group": "build"
     },
     {
       "label": "build debug",
-      "type": "shell",
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "env": {
-          "CGO_ENABLED": "1"
-        }
-      },
-      "osx": {
-        "options": {
-          "env": {
-            "CGO_CFLAGS": "-mmacosx-version-min=10.13",
-            "CGO_LDFLAGS": "-framework UniformTypeIdentifiers -mmacosx-version-min=10.13"
-          }
-        }
-      },
-      "windows": {
-        "options": {
-          "env": {
-            "CGO_ENABLED": "0"
-          }
-        }
-      },
-      "command": "go",
+      "type": "process",
+      "command": "wails3",
       "args": [
         "build",
-        "-tags",
-        "production,desktop,debug",
-        "-gcflags",
-        "all=-N -l",
-        "-o",
-        "build/bin/thothnotes-desktop.exe"
+        "DEV=true"
       ]
     },
     {
-      "label": "build dev",
-      "type": "shell",
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "env": {
-          "CGO_ENABLED": "1"
-        }
-      },
-      "osx": {
-        "options": {
-          "env": {
-            "CGO_CFLAGS": "-mmacosx-version-min=10.13",
-            "CGO_LDFLAGS": "-framework UniformTypeIdentifiers -mmacosx-version-min=10.13"
-          }
-        }
-      },
-      "windows": {
-        "options": {
-          "env": {
-            "CGO_ENABLED": "0"
-          }
-        }
-      },
-      "command": "go",
+      "label": "test",
+      "type": "process",
+      "command": "wails3",
       "args": [
-        "build",
-        "-tags",
-        "dev",
-        "-gcflags",
-        "all=-N -l",
-        "-o",
-        "build/bin/thothnotes-desktop.exe"
-      ]
+        "task",
+        "test"
+      ],
+      "group": "test"
     }
   ]
 }
-  

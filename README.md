@@ -1,49 +1,70 @@
-# Thoth Notes Desktop app
+# Thoth Notes Desktop
 
----
+An offline Markdown notebook built with Go, Wails 3.2.0, Svelte 5 and SQLite.
 
-## About
-The goal of this app is to provide a simple way to take notes and organize them. 
-It is built with Wails 2 and Svelte. The notes are saved in a local database,
-and the app is designed to be used offline. \
+## Run from source
 
-## Future Features
-- [X] Add a search bar
-- [X] Add tags / topics
-- [X] Separate created and updated dates
-    - [X] Order by created date
-    - [X] Order important notes feed by updated date
-- [ ] Add image list
-- [ ] Add related notes list
-- [ ] Export notes to markdown file or pdf
+Install Go 1.26 or newer, Node.js 24 with npm and a C compiler for SQLite.
+For Ubuntu 24.04 or WSL with WSLg, install the GTK 3 and WebKitGTK 4.1 headers.
 
-## Saving and editing
+```sh
+sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+```
 
-Notes and tags are saved together in `notes.db` in your home directory. An edit
-preserves the original creation date. If an older release erased that timestamp,
-the reader shows **Unknown**. Tag names are trimmed and matched exactly, including
-case. Existing duplicate rows are left in place to preserve older associations.
+Install the versioned CLI once. The tasks call the executable named `wails3`
+even on systems with another executable called `wails`.
 
-## Checks
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+export PATH="$(go env GOPATH)/bin:$PATH"
+wails3 version
+```
 
-Run `go test ./backend/...` for the SQLite regression tests. In `frontend/`, run
-`npm ci`, `npm run check`, and `npm run build`. Once the frontend is built, run
-`go test ./...` from the project root.
+If you set `GOBIN`, put that directory on your PATH instead.
+Run the following in the project root.
 
-## Development
-### Requirements
-- [Wails 2](https://wails.app/gettingstarted/)
-- [Node.js](https://nodejs.org/en/download/)
-- [Go](https://golang.org/doc/install)
+```sh
+wails3 dev
+```
 
-### Setup
-1. Clone the repo
-2. Run `make dev` to start the app in development mode
-- Run `make build` for a debug executable in `build/bin`.
+The first run installs locked dependencies, generates TypeScript bindings,
+builds the frontend and starts Vite on loopback port 9245. The Linux task
+selects GTK 3 automatically. Remove the old Wails 2 command and host override
+from any local scripts. Set `WAILS_VITE_PORT` to use another port.
 
-### Building installer for windows
-1. Run `make prod` to build the app installer
-- installer will be in the `build/bin` folder
-- pre-built installer can also be found [here](https://thoth-notes.s3.us-west-2.amazonaws.com/ThothNotes-amd64-installer.exe)
+## Existing notebooks
 
-**Note:** The installer is not signed and I have not tested it on a linux or mac machine.
+Both versions use `~/notes.db`. Close Thoth and copy the database before
+trying a new build. On Linux you can run the following while Thoth is closed.
+
+```sh
+if [ -f ~/notes.db ]; then cp -n ~/notes.db ~/notes.db.before-wails3; fi
+```
+
+Thoth creates tables in an empty database. It checks existing tables without
+rewriting them. If required fields are missing, it reports an error and leaves
+the notebook in place. Existing duplicate tags and unknown creation dates
+remain intact. A failed save leaves the draft open for retry.
+
+## Use
+
+- Press **Ctrl+N** to create a note, **Ctrl+S** to save and **Ctrl+K** to search. Command works on macOS.
+- Enter comma-separated tags. Switch between **Write** and **Preview** without saving.
+- Start each checklist item on its own line. Both `- [x]` and `-[x]` work.
+- Search is local, case-insensitive and updates as you type. All words must match,
+  but they can occur in different fields. Title matches rank above tags, summaries
+  and note bodies. Clear the search with Escape. **Important** filters the results.
+- Save before closing the window. The discard prompt covers navigation inside the app.
+
+## Build and test
+
+| Command | Purpose |
+| --- | --- |
+| `wails3 build` | Build the executable under `bin/` |
+| `wails3 task run` | Launch the last build |
+| `wails3 task test` | Build the frontend, check Svelte, run Node and Go tests and run Go vet |
+| `go test ./backend/...` | Run SQLite tests independently |
+| `wails3 package` | Build a Windows installer on Windows with NSIS, WebView2 and a cgo-compatible compiler |
+
+The Makefile wraps these tasks. Use `make dev`, `make build`, `make test`,
+`make run` or `make prod`. Bindings and frontend assets are generated locally.

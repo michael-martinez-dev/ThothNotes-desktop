@@ -105,3 +105,50 @@ func TestOpenFailureReachesCaller(t *testing.T) {
 		t.Fatal("expected a database error when writing")
 	}
 }
+
+// Create the tables from the v2 release directly, before the new driver opens them.
+func TestExistingNotebook(t *testing.T) {
+	h, db := openNotes(t)
+	_, err := db.Exec(`
+		CREATE TABLE notes (id integer, title varchar(100) NOT NULL, summary varchar(500),
+			content text, created_date datetime NOT NULL, updated_date datetime, important numeric, PRIMARY KEY (id));
+		CREATE TABLE tags (id integer, name varchar(100) NOT NULL, PRIMARY KEY (id));
+		CREATE TABLE note_tags (note_id integer, tag_id integer, PRIMARY KEY (note_id,tag_id),
+			CONSTRAINT fk_note_tags_note FOREIGN KEY (note_id) REFERENCES notes(id),
+			CONSTRAINT fk_note_tags_tag FOREIGN KEY (tag_id) REFERENCES tags(id));
+		INSERT INTO notes VALUES (12, 'Downlink', 'Telemetry', '## Fragments',
+			'2026-12-24 09:30:00+00:00', '2026-12-25 08:30:00+00:00', 1);
+		INSERT INTO tags VALUES (9, 'space');
+		INSERT INTO note_tags VALUES (12, 9);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := h.GetNoteByID(12)
+	if err != nil || n.Title != "Downlink" || n.Content != "## Fragments" || !n.Important ||
+		n.CreatedDate.IsZero() || len(n.Tags) != 1 || n.Tags[0].Name != "space" {
+		t.Fatalf("read legacy note: %+v, %v", n, err)
+	}
+	saved, err := h.UpdateNoteByID(n.ID, "Updated", n.Summary, n.Content, n.Important, n.Tags)
+	if err != nil || saved.ID != n.ID || !saved.CreatedDate.Equal(n.CreatedDate) ||
+		saved.Title != "Updated" || !reflect.DeepEqual(saved.Tags, n.Tags) {
+		t.Fatalf("edit legacy note: %+v, %v", saved, err)
+	}
+}
+
+func TestIncompatibleNotebookIsNotChanged(t *testing.T) {
+	h, db := openNotes(t)
+	if _, err := db.Exec("CREATE TABLE notes (body text); INSERT INTO notes VALUES ('keep me')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.GetNotes(); err == nil {
+		t.Fatal("expected a schema error")
+	}
+	var body string
+	if err := db.QueryRow("SELECT * FROM notes").Scan(&body); err != nil || body != "keep me" {
+		t.Fatalf("existing note changed: %q, %v", body, err)
+	}
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type = 'table'").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("schema changed: %d, %v", count, err)
+	}
+}

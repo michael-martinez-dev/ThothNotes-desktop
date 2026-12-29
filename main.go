@@ -2,44 +2,41 @@ package main
 
 import (
 	"embed"
+	"log"
 	"os"
 	"path/filepath"
 
-	log "github.com/sirupsen/logrus"
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-
 	"ThothNotes/backend"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	userDir, err := os.UserHomeDir()
+	home, err := os.UserHomeDir()
 	if err != nil {
 		log.Fatal(err)
 	}
-	store := backend.NewStore(filepath.Join(userDir, "notes.db"))
+	store := backend.NewStore(filepath.Join(home, "notes.db"))
 	defer store.Close()
-	app := backend.NewNotesHandlers(store)
 
-	// Create application with options
-	err = wails.Run(&options.App{
-		Title:  "Thoth Notes",
-		Width:  1024,
-		Height: 768,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	app := application.New(application.Options{
+		Name: "Thoth Notes",
+		Services: []application.Service{
+			application.NewService(backend.NewNotesHandlers(store)),
 		},
-		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 1},
-		Bind: []interface{}{
-			app,
-		},
+		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
-
-	if err != nil {
-		log.Error("Error:", err.Error())
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "Thoth Notes",
+		Width: 1120, Height: 768,
+		MinWidth: 720, MinHeight: 480,
+		BackgroundColour: application.NewRGB(21, 22, 25),
+		URL:              "/",
+	})
+	if err := app.Run(); err != nil {
+		log.Print(err)
 	}
 }

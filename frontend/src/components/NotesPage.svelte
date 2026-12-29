@@ -1,57 +1,28 @@
 <script lang="ts">
-    import { formatContent } from "../utils/Files";
-    import Button from "@smui/button";
-    import Paper, { Subtitle, Content } from "@smui/paper";
-    import type { backend } from "../../wailsjs/go/models";
-    import NoteForm from "./NoteForm.svelte";
-    import Tags from "./Tags.svelte";
+    import { formatContent } from '../utils/Files';
+    import type { Note } from '../../bindings/ThothNotes/backend';
 
-    export let note: backend.Note;
-    export let busy: boolean;
-    let editing = false;
+    let { note, busy, edit }: { note: Note, busy: boolean, edit: () => void } = $props();
+    let tags = $derived([...new Set(note.tags?.map(tag => tag.name.trim()).filter(Boolean))]);
 
     function formatDate(value: string) {
-        // Older edits sometimes saved Go's zero time. The original date is unknown.
-        if (!value || value.startsWith("0001-") || !Number.isFinite(Date.parse(value))) {
-            return "Unknown";
-        }
+        if (!value || value.startsWith('0001-') || !Number.isFinite(Date.parse(value))) return 'Unknown';
         return new Date(value).toLocaleString();
     }
 </script>
 
-{#if editing}
-    <NoteForm {note} {busy} on:save on:cancel={() => editing = false} />
-{:else}
-    <Paper variant="outlined">
-        <Content>
-            <Button on:click={() => editing = true} disabled={busy}>Edit</Button>
-            <h1>{note.title}</h1>
-            <Subtitle>Created: {formatDate(note.created_date)}</Subtitle>
-            <Subtitle>Updated: {formatDate(note.updated_date)}</Subtitle>
-            <Tags tags={note.tags} />
-            <p>{note.summary}</p>
-            <hr />
-            <div class="markdown">{@html formatContent(note.content)}</div>
-        </Content>
-    </Paper>
-{/if}
-
-<style>
-    h1, p, .markdown {
-        overflow-wrap: anywhere;
-    }
-    .markdown :global(pre) {
-        overflow-x: auto;
-    }
-    .markdown :global(li.task-item) {
-        list-style: none;
-        margin-left: -1.4rem;
-        line-height: 1.6;
-    }
-    .markdown :global(.task-item input[type="checkbox"]) {
-        vertical-align: middle;
-        margin: 0 0.25rem 0 0;
-        width: 1rem;
-        height: 1rem;
-    }
-</style>
+<article>
+    <div class="actions">
+        <h1>{note.title || 'Untitled'}</h1>
+        <button class="quiet" onclick={edit} disabled={busy}>Edit</button>
+    </div>
+    <div class="dates">
+        <span>Created {formatDate(note.created_date)}</span>
+        <span>Updated {formatDate(note.updated_date)}</span>
+    </div>
+    {#if tags.length}
+        <div class="tags">{#each tags as name}<span>{name}</span>{/each}</div>
+    {/if}
+    {#if note.summary}<p class="summary">{note.summary}</p>{/if}
+    <div class="markdown">{@html formatContent(note.content)}</div>
+</article>

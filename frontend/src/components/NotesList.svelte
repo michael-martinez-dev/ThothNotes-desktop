@@ -1,69 +1,39 @@
 <script lang="ts">
-    import Drawer, { AppContent, Content } from "@smui/drawer";
-    import List, { Item, Text, Separator, Meta } from "@smui/list";
-    import IconButton from "@smui/icon-button";
-    import { mdiDeleteOutline } from "@mdi/js";
-    import { createEventDispatcher } from "svelte";
-    import type { backend } from "../../wailsjs/go/models";
-    import NoteSearch from "./NoteSearch.svelte";
+    import type { Note } from '../../bindings/ThothNotes/backend';
+    import { searchNotes } from '../utils/notebook';
 
-    export let notes: backend.Note[];
-    export let page: number | "welcome" | "new";
-    export let busy: boolean;
-
-    const dispatch = createEventDispatcher();
-    let search = "";
-    $: query = search.trim().toLowerCase();
-    $: displayNotes = notes.filter(note => !query ||
-        [note.title, note.summary, ...note.tags.map(tag => tag.name)]
-            .some(value => value.toLowerCase().includes(query)));
-
-    function remove(event: Event, id: number) {
-        event.stopPropagation();
-        dispatch("delete", id);
-    }
+    let { notes, important, selectedID, busy, editing, open, remove,
+        query = $bindable(), search = $bindable() }: {
+        notes: Note[], important: Note[], selectedID?: number, busy: boolean, editing: boolean,
+        open: (note: Note) => void, remove: (note: Note) => void, query: string, search: HTMLInputElement | undefined
+    } = $props();
+    let pinnedOnly = $state(false);
+    let results = $derived(searchNotes(pinnedOnly ? important : notes, query));
 </script>
 
-<div class="drawer-container">
-    <Drawer variant="dismissible" open>
-        <Content>
-            <List>
-                <Item on:click={() => dispatch("new")} activated={page === "new"}>
-                    <Text>New Note</Text>
-                </Item>
-                <Separator />
-                <NoteSearch on:search={event => search = event.detail.search} />
-                {#each displayNotes as item (item.id)}
-                    <Item on:click={() => dispatch("activate", item.id)} activated={page === item.id}>
-                        <Text>{item.title}</Text>
-                        <Meta>
-                            <IconButton aria-label={"Delete " + item.title}
-                                disabled={busy} on:click={event => remove(event, item.id)}>
-                                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                                    <path fill="currentColor" d={mdiDeleteOutline} />
-                                </svg>
-                            </IconButton>
-                        </Meta>
-                    </Item>
-                {/each}
-            </List>
-        </Content>
-    </Drawer>
-    <AppContent class="app-content">
-        <slot />
-    </AppContent>
+<input type="search" aria-label="Search notes" placeholder="Search notes…" bind:this={search} bind:value={query}
+    onkeydown={e => { if (e.key === 'Escape') query = ''; }}/>
+<div class="filters">
+    <button aria-pressed={!pinnedOnly} onclick={() => pinnedOnly = false}>All</button>
+    <button aria-pressed={pinnedOnly} onclick={() => pinnedOnly = true}>Important</button>
+    <span role="status">{results.length} {results.length === 1 ? 'note' : 'notes'}</span>
 </div>
-
-<style>
-    .drawer-container {
-        display: flex;
-        height: 100%;
-    }
-
-    .drawer-container :global(.app-content) {
-        flex: 1;
-        min-width: 0;
-        padding: 1rem;
-        overflow: auto;
-    }
-</style>
+<div class="results">
+    {#each results as {note, snippet} (note.id)}
+        <div class={["result", {selected: note.id === selectedID}]}>
+            <button class="row" disabled={busy} aria-current={note.id === selectedID ? 'true' : undefined}
+                onclick={() => open(note)}>
+                <strong>{note.title || 'Untitled'}</strong>
+                <small>{snippet}</small>
+            </button>
+            <button class="delete" aria-label={'Delete ' + (note.title || 'Untitled')}
+                disabled={busy || (editing && note.id === selectedID)} onclick={() => remove(note)}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="18" height="18">
+                    <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
+                </svg>
+            </button>
+        </div>
+    {:else}
+        {#if !busy}<p>{query.trim() ? 'No matching notes.' : pinnedOnly ? 'No important notes.' : 'No notes yet.'}</p>{/if}
+    {/each}
+</div>
