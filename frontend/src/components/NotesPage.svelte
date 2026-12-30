@@ -2,7 +2,7 @@
     import { formatContent } from '../utils/Files';
     import type { Note } from '../../bindings/ThothNotes/backend';
 
-    let { note, busy, edit }: { note: Note, busy: boolean, edit: () => void } = $props();
+    let { note, busy, edit }: { note: Note, busy: boolean, edit?: () => void } = $props();
     let tags = $derived([...new Set(note.tags?.map(tag => tag.name.trim()).filter(Boolean))]);
 
     function formatDate(value: string) {
@@ -14,7 +14,7 @@
 <article>
     <div class="actions">
         <h1>{note.title || 'Untitled'}</h1>
-        <button class="quiet" onclick={edit} disabled={busy}>Edit</button>
+        {#if edit}<button class="quiet" onclick={edit} disabled={busy}>Edit</button>{/if}
     </div>
     <div class="dates">
         <span>Created {formatDate(note.created_date)}</span>

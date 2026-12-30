@@ -5,6 +5,7 @@
     import NotesList from './components/NotesList.svelte';
     import NotesPage from './components/NotesPage.svelte';
     import NoteForm from './components/NoteForm.svelte';
+    import Recall from './components/Recall.svelte';
 
     let notes = $state.raw<Note[]>([]);
     let selectedID = $state<number>();
@@ -106,7 +107,7 @@
     }
 
     function shortcut(event: KeyboardEvent) {
-        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || confirmation.open) return;
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || document.querySelector('dialog[open]')) return;
         switch (event.key.toLowerCase()) {
             case 's': event.preventDefault(); void save(); break;
             case 'k': event.preventDefault(); search?.focus(); search?.select(); break;
@@ -151,6 +152,7 @@
         {/if}
     </main>
     <aside>
+        <Recall {notes} {selected} {draft} {busy} />
         <h2>Important notes <span>{important.length}</span></h2>
         {#each important as note (note.id)}
             <button class="row" disabled={busy} onclick={() => navigate(note)}>
