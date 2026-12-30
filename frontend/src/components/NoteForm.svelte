@@ -131,7 +131,7 @@
             </button>
             {#if windowsClipboard}
                 <button type="button" class="quiet" disabled={busy} onclick={pasteWindowsImage}
-                    title="Paste a Windows screenshot or one copied image file">Paste image</button>
+                    title="Paste a screenshot or one image copied with Ctrl+C in Windows File Explorer">Paste image</button>
             {/if}
             <select aria-label="Image width" bind:value={width} disabled={busy}>
                 <option value={0}>Fit</option>
@@ -149,7 +149,10 @@
         <textarea id="note-body" data-file-drop-target class="content" aria-label="Content" disabled={busy} bind:this={editor}
             onkeydown={pasteShortcut} onpaste={paste} ondropcapture={drop}
             ondragover={event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }}
-            bind:value={draft.content} placeholder="Write Markdown, paste a screenshot or drop an image…"></textarea>
+            bind:value={draft.content}
+            placeholder={windowsClipboard
+                ? 'Write Markdown, paste a screenshot or use Add image…'
+                : 'Write Markdown, paste a screenshot or drop an image…'}></textarea>
     {/if}
 </form>
 

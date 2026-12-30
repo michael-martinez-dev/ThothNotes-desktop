@@ -68,9 +68,11 @@ THOTH_HOME="$HOME/thoth-sandbox" wails3 dev
 
 Use **Win + Shift + S** to take a screenshot, then press **Ctrl + V** in the
 note body. You can also copy one local image in File Explorer and click
-**Paste image**. If a Windows drag never reaches the WSL window, use that
-copy-and-paste route or **Add image**. A dashed outline shows when Thoth
-recognizes the note body as a drop target.
+**Paste image**. [WSLg doesn't forward drags from Windows File Explorer](https://github.com/microsoft/wslg/issues/84)
+to the Linux editor. If you see a crossed-out cursor, use **Ctrl + C** in
+Explorer and **Paste image** in Thoth, or choose **Add image**.
+To test drag-and-drop within WSL, drag from a Linux file manager into the
+note body in **Write** mode. A dashed outline indicates a recognized target.
 
 On WSL, **Paste image** and paste shortcuts that deliver no usable content
 to WebKit use Windows PowerShell to read the image on demand. This requires
