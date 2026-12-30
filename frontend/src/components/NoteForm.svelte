@@ -1,53 +1,35 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
-    import Textfield from "@smui/textfield";
-    import Button from "@smui/button";
-    import FormField from "@smui/form-field";
-    import Switch from "@smui/switch";
-    import { backend } from "../../wailsjs/go/models";
-    import type { Draft } from "../utils/Notes";
-    import Tags from "./Tags.svelte";
+    import type { Draft } from '../utils/notebook';
+    import { formatContent } from '../utils/Files';
 
-    export let note: backend.Note | undefined = undefined;
-    export let busy: boolean;
-    const dispatch = createEventDispatcher<{ save: Draft; cancel: void }>();
-
-    // Draft fields are local. Cancelling or failing to save leaves the list unchanged.
-    let title = note?.title ?? "";
-    let summary = note?.summary ?? "";
-    let content = note?.content ?? "";
-    let important = note?.important ?? false;
-    let tagText = note?.tags.map(tag => tag.name).join(", ") ?? "";
-    $: names = [...new Set(tagText.split(",").map(name => name.trim()).filter(Boolean))];
-    $: tags = names.map(name => new backend.Tag({ name }));
-
-    function submit() {
-        if (!busy) dispatch("save", { title, summary, content, important, tags });
-    }
+    let { draft = $bindable(), dirty, busy, save, cancel }: {
+        draft: Draft, dirty: boolean, busy: boolean,
+        save: () => void, cancel: () => void
+    } = $props();
+    let preview = $state(false);
 </script>
 
-<form on:submit|preventDefault={submit}>
-    <Textfield label="Title" bind:value={title} disabled={busy} />
-    <Textfield label="Tags (comma-separated)" bind:value={tagText} disabled={busy} />
-    <Tags {tags} />
-    <Textfield label="Summary" textarea bind:value={summary} disabled={busy}
-        input$maxlength={500} style="height: 100px" />
-    <small>{summary.length} / 500</small>
-    <FormField align="end">
-        <Switch bind:checked={important} disabled={busy} id="note-important" />
-        <span slot="label">Important</span>
-    </FormField>
-    <Textfield label="Content" textarea bind:value={content} disabled={busy} style="height: 300px" />
-    <div>
-        <Button type="button" disabled={busy} on:click={() => dispatch("cancel")}>Cancel</Button>
-        <Button type="submit" disabled={busy} variant="raised">{busy ? "Saving…" : "Save"}</Button>
+<form onsubmit={e => { e.preventDefault(); save(); }}>
+    <div class="actions">
+        <span class="status">{dirty ? 'Unsaved changes' : ''}</span>
+        <button type="button" class="quiet" disabled={busy} onclick={cancel}>Cancel</button>
+        <button type="submit" class="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'} <kbd>Ctrl S</kbd></button>
     </div>
+    <label>Title<input id="title" disabled={busy} bind:value={draft.title} placeholder="Untitled" /></label>
+    <label>Tags<input disabled={busy} bind:value={draft.tags} placeholder="Separate with commas" /></label>
+    <label>Summary<textarea disabled={busy} rows="2" maxlength="500" bind:value={draft.summary}></textarea></label>
+    <label class="important"><input type="checkbox" disabled={busy} bind:checked={draft.important} /> Important</label>
+    <div class="filters">
+        <button type="button" aria-pressed={!preview} onclick={() => preview = false}>Write</button>
+        <button type="button" aria-pressed={preview} onclick={() => preview = true}>Preview</button>
+        <span>Markdown</span>
+    </div>
+    {#if preview}
+        <div class="markdown preview">
+            {#if draft.content}{@html formatContent(draft.content)}{:else}<p>Nothing to preview yet.</p>{/if}
+        </div>
+    {:else}
+        <textarea class="content" aria-label="Content" disabled={busy}
+            bind:value={draft.content} placeholder="Write your note in Markdown…"></textarea>
+    {/if}
 </form>
-
-<style>
-    form {
-        display: grid;
-        gap: 0.8rem;
-        grid-template-columns: minmax(0, 1fr);
-    }
-</style>

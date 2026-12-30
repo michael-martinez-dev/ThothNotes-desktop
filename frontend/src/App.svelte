@@ -1,210 +1,171 @@
 <script lang="ts">
-    import { onMount } from "svelte";
-    import type { backend } from "../wailsjs/go/models";
-    import { getNotes, addNote, updateNote, deleteNote, type Draft } from "./utils/Notes";
-    import NotesFeed from "./components/NotesFeed.svelte";
-    import NotesList from "./components/NotesList.svelte";
-    import NotesPage from "./components/NotesPage.svelte";
-    import NoteForm from "./components/NoteForm.svelte";
-    import Welcome from "./pages/Welcome.svx";
-    import LayoutGrid, { Cell } from "@smui/layout-grid";
+    import { onMount, tick } from 'svelte';
+    import { NotesHandler, type Note } from '../bindings/ThothNotes/backend';
+    import { draftFor, parseTags, type Draft } from './utils/notebook';
+    import NotesList from './components/NotesList.svelte';
+    import NotesPage from './components/NotesPage.svelte';
+    import NoteForm from './components/NoteForm.svelte';
 
-    type Page = "welcome" | "new" | number;
-    let page: Page = "welcome";
-    let notes: backend.Note[] = [];
-    let busy = true;
-    let error = "";
-
-    const darkTheme = new URL("../styles/smui-dark.css", import.meta.url).href;
-    const lightTheme = new URL("../styles/smui.css", import.meta.url).href;
-    let dark = true;
+    let notes = $state.raw<Note[]>([]);
+    let selectedID = $state<number>();
+    let selected = $derived(notes.find(note => note.id === selectedID));
+    let important = $derived(notes.filter(note => note.important)
+        .sort((a, b) => Date.parse(b.updated_date) - Date.parse(a.updated_date)));
+    let busy = $state(true);
+    let error = $state('');
+    let loaded = $state(false);
+    let draft = $state<Draft>();
+    let original = $derived(draftFor(selected));
+    let dirty = $derived(!!draft && (Object.keys(original) as (keyof Draft)[])
+        .some(key => draft?.[key] !== original[key]));
+    let query = $state('');
+    let search = $state<HTMLInputElement>();
+    let reader: HTMLElement;
+    let confirmation: HTMLDialogElement;
+    let pending = $state<{message: string, action: string, run: () => void}>();
+    let dark = $state(true);
     try {
-        dark = localStorage.getItem("thoth.theme") !== "light";
-    } catch {
-        // WebKit may disable storage.
-    }
-    $: document.documentElement.style.colorScheme = dark ? "dark" : "light";
-
-    function toggleTheme() {
-        dark = !dark;
+        dark = localStorage.getItem('thoth.theme') !== 'light';
+    } catch { /* Keep the default if storage is unavailable. */ }
+    $effect(() => {
+        const theme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
         try {
-            localStorage.setItem("thoth.theme", dark ? "dark" : "light");
-        } catch {
-            // Keep the selected theme for this session.
-        }
-    }
+            localStorage.setItem('thoth.theme', theme);
+        } catch { /* The selected theme still applies for this session. */ }
+    });
 
-    $: selected = notes.find(note => note.id === page);
-    $: importantNotes = notes.filter(note => note.important)
-        .sort((a, b) => Date.parse(b.updated_date) - Date.parse(a.updated_date));
-
-    function navigate(next: Page) {
-        if (busy) return;
-        error = "";
-        page = next;
-    }
-
-    async function loadNotes() {
+    async function load() {
         busy = true;
+        error = '';
         try {
-            notes = await getNotes();
+            notes = (await NotesHandler.GetNotes()) ?? [];
+            loaded = true;
         } catch (err) {
-            error = "Could not load notes: " + err;
+            error = 'Could not load notes: ' + err;
         } finally {
             busy = false;
         }
     }
+    onMount(() => { void load(); });
 
-    onMount(() => { loadNotes(); });
+    function confirmAction(message: string, action: string, run: () => void) {
+        pending = { message, action, run };
+        confirmation.showModal();
+    }
 
-    async function save(draft: Draft) {
-        if (busy) return;
+    function navigate(note?: Note, edit = false) {
+        if (busy || !loaded || confirmation.open) return;
+        const change = async () => {
+            error = '';
+            selectedID = note?.id;
+            draft = edit ? draftFor(note) : undefined;
+            await tick();
+            reader.scrollTop = 0;
+            if (edit) reader.querySelector<HTMLInputElement>('#title')?.focus();
+        };
+        if (dirty) confirmAction('Discard unsaved changes?', 'Discard', change);
+        else void change();
+    }
+
+    async function save() {
+        if (!draft || busy || confirmation.open) return;
         busy = true;
-        error = "";
+        error = '';
+        const { title, summary, content, important, tags } = draft;
+        const args = [title, summary, content, important, parseTags(tags)] as const;
         try {
-            const saved = selected ? await updateNote(selected.id, draft) : await addNote(draft);
+            const saved = selected
+                ? await NotesHandler.UpdateNoteByID(selected.id, ...args)
+                : await NotesHandler.CreateNoteWithTags(...args);
             notes = selected
                 ? notes.map(note => note.id === saved.id ? saved : note)
                 : [saved, ...notes];
-            page = saved.id;
+            selectedID = saved.id;
+            draft = undefined;
+            reader.scrollTop = 0;
         } catch (err) {
-            error = "Could not save note: " + err;
+            error = 'Could not save note: ' + err;
         } finally {
             busy = false;
         }
     }
 
-    async function remove(id: number) {
-        if (busy) return;
+    async function remove(note: Note) {
         busy = true;
-        error = "";
+        error = '';
         try {
-            await deleteNote(id);
-            notes = notes.filter(note => note.id !== id);
-            if (page === id) page = "welcome";
+            await NotesHandler.DeleteNoteByID(note.id);
+            notes = notes.filter(item => item.id !== note.id);
+            if (selectedID === note.id) selectedID = undefined;
         } catch (err) {
-            error = "Could not delete note: " + err;
+            error = 'Could not delete note: ' + err;
         } finally {
             busy = false;
+        }
+    }
+
+    function shortcut(event: KeyboardEvent) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || confirmation.open) return;
+        switch (event.key.toLowerCase()) {
+            case 's': event.preventDefault(); void save(); break;
+            case 'k': event.preventDefault(); search?.focus(); search?.select(); break;
+            case 'n': event.preventDefault(); navigate(undefined, true); break;
         }
     }
 </script>
 
-<svelte:head>
-    <link rel="stylesheet" href={dark ? darkTheme : lightTheme} />
-</svelte:head>
-
-<main>
-    <div class="notes-header">
-        <button class="app-header-title" on:click={() => navigate("welcome")}>Thoth Notes</button>
-        {#if error}<span role="alert">{error}</span>{/if}
-        <button class="theme-toggle" on:click={toggleTheme}>{dark ? "Light" : "Dark"} mode</button>
+<svelte:window onkeydown={shortcut} />
+<header>
+    <button class="brand" onclick={() => navigate()}>Thoth <span>Notes</span></button>
+    <button class="quiet" onclick={() => dark = !dark}>{dark ? 'Light' : 'Dark'} mode</button>
+</header>
+{#if error}
+    <div role="alert">{error}
+        {#if !loaded}<button onclick={load} disabled={busy}>Retry</button>{/if}
     </div>
-    <LayoutGrid class="notes-container">
-        <Cell span={9}>
-            <div class="notes-list">
-                <NotesList {notes} {page} {busy} on:new={() => navigate("new")}
-                    on:activate={event => navigate(event.detail)} on:delete={event => remove(event.detail)}>
-                    {#if page === "new"}
-                        <NoteForm {busy} on:save={event => save(event.detail)}
-                            on:cancel={() => navigate("welcome")} />
-                    {:else if selected}
-                        {#key selected}
-                            <NotesPage note={selected} {busy} on:save={event => save(event.detail)} />
-                        {/key}
-                    {:else}
-                        <Welcome />
-                    {/if}
-                </NotesList>
+{/if}
+<div class="workspace">
+    <nav aria-label="Notebook">
+        <button class="primary new" disabled={!loaded || busy} onclick={() => navigate(undefined, true)}>
+            + New note <kbd>Ctrl N</kbd>
+        </button>
+        <NotesList {notes} {important} {selectedID} {busy} bind:query bind:search
+            open={navigate} remove={note => confirmAction('Delete “' + (note.title || 'Untitled') + '” permanently?', 'Delete', () => remove(note))}
+            editing={!!draft}/>
+    </nav>
+    <main bind:this={reader}>
+        {#if draft}
+            <NoteForm bind:draft {busy} {dirty} {save} cancel={() => navigate(selected)} />
+        {:else if selected}
+            <NotesPage note={selected} {busy} edit={() => navigate(selected, true)} />
+        {:else if loaded}
+            <div class="welcome">
+                <h1>{notes.length ? 'Open a note' : 'Start your notebook'}</h1>
+                <p>Search titles, tags, summaries and Markdown with <kbd>Ctrl K</kbd>.</p>
+                <p>Try combining terms from different fields, like <strong>IPv4 reassembly</strong>.</p>
+                <button class="primary" onclick={() => navigate(undefined, true)}>Write a note</button>
             </div>
-        </Cell>
-        <Cell span={3}>
-            <div class="notes-feed">
-                <NotesFeed notes={importantNotes} on:activate={event => navigate(event.detail.page.id)} />
-            </div>
-        </Cell>
-    </LayoutGrid>
-</main>
-
-<style>
-.notes-header {
-    display: flex;
-    align-items: center;
-    position: fixed;
-    top: 0;
-    width: 100%;
-    padding: 0.1rem;
-}
-
-.theme-toggle {
-    margin: 0 1.25rem 0 auto;
-    background: transparent;
-    color: inherit;
-    border: 1px solid currentColor;
-    border-radius: 1rem;
-    padding: 0.4rem 0.9rem;
-    cursor: pointer;
-}
-
-.app-header-title {
-    background: transparent;
-    color: inherit;
-    border: 0;
-    font-size: 3rem;
-    font-weight: 500;
-    margin: 0;
-    display: inline-block;
-    padding: 0.5rem;
-    cursor: pointer;
-}
-
-:global(.notes-container) {
-    position: fixed;
-    top: 6rem;
-    left: 0;
-    width: 100%;
-    height: 100%;
-}
-
-.notes-list {
-    height: 85vh;
-    position: fixed;
-    left: 0;
-    width: 75vw;
-    overflow-y: scroll;
-}
-
-.notes-feed {
-    height: 85vh;
-    position: fixed;
-    right: 0;
-    width: 25vw;
-    overflow-y: scroll;
-}
-
-.notes-list::-webkit-scrollbar {
-    width: 1em;
-}
-
-.notes-list::-webkit-scrollbar-track {
-    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
-}
-
-.notes-list::-webkit-scrollbar-thumb {
-    background-color: darkgrey;
-    outline: 1px solid slategrey;
-}
-
-.notes-feed::-webkit-scrollbar {
-    width: 1em;
-}
-
-.notes-feed::-webkit-scrollbar-track {
-    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
-}
-
-.notes-feed::-webkit-scrollbar-thumb {
-    background-color: darkgrey;
-    outline: 1px solid slategrey;
-}
-</style>
+        {:else if busy}
+            <p role="status">Loading notes…</p>
+        {/if}
+    </main>
+    <aside>
+        <h2>Important notes <span>{important.length}</span></h2>
+        {#each important as note (note.id)}
+            <button class="row" disabled={busy} onclick={() => navigate(note)}>
+                <strong>{note.title || 'Untitled'}</strong>
+                <small>{note.summary || note.content.slice(0,100)}</small>
+            </button>
+        {:else}
+            <p>Mark a note as important in the editor to keep it here.</p>
+        {/each}
+    </aside>
+</div>
+<dialog bind:this={confirmation} aria-labelledby="confirm-message" onclose={() => pending = undefined}>
+    <p id="confirm-message">{pending?.message}</p>
+    <div class="actions">
+        <button onclick={() => confirmation.close()}>Cancel</button>
+        <button class="danger" onclick={() => { confirmation.close(); pending?.run(); }}>{pending?.action}</button>
+    </div>
+</dialog>

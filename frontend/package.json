@@ -1,45 +1,24 @@
 {
-  "name": "frontend",
+  "name": "thoth-notes",
   "private": true,
-  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "prepare": "npm run smui-theme-light && npm run smui-theme-dark",
-    "smui-theme-light": "smui-theme compile ./styles/smui.css -i src/theme",
-    "smui-theme-dark": "smui-theme compile ./styles/smui-dark.css -i src/theme/dark"
-  },
-  "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^1.0.1",
-    "@tsconfig/svelte": "^3.0.0",
-    "@types/highlight.js": "^10.1.0",
-    "smui-theme": "^7.0.0-beta.0",
-    "svelte": "^3.49.0",
-    "svelte-check": "^2.8.0",
-    "svelte-preprocess": "^4.10.7",
-    "tslib": "^2.4.0",
-    "typescript": "^4.6.4",
-    "vite": "^3.0.0"
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@mdi/js": "^7.2.96",
-    "@smui/button": "^7.0.0-beta.0",
-    "@smui/card": "7.0.0-beta.0",
-    "@smui/drawer": "^7.0.0-beta.0",
-    "@smui/fab": "7.0.0-beta.0",
-    "@smui/form-field": "^7.0.0-beta.1",
-    "@smui/icon-button": "^7.0.0-beta.0",
-    "@smui/layout-grid": "7.0.0-beta.0",
-    "@smui/list": "^7.0.0-beta.0",
-    "@smui/paper": "7.0.0-beta.0",
-    "@smui/switch": "^7.0.0-beta.1",
-    "@smui/textfield": "^7.0.0-beta.1",
-    "@ts-stack/markdown": "^1.4.0",
-    "dompurify": "3.5.2",
-    "highlight.js": "^11.7.0",
-    "mdsvex": "^0.10.6"
+    "@ts-stack/markdown": "1.4.0",
+    "@wailsio/runtime": "3.2.0",
+    "dompurify": "^3.5.2",
+    "highlight.js": "^11.11.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "svelte": "^5.46.4",
+    "svelte-check": "^4.4.8",
+    "typescript": "^5.9.3",
+    "vite": "^8.2.4"
   }
 }

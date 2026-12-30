@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { searchNotes, draftFor, parseTags } from '../src/utils/notebook.ts';
+
+const note = { id: 1, title: 'Lunar relay', summary: 'Telemetry', tags: [{ id: 7, name: 'radio' }],
+    content: 'Ground station '.repeat(10) + 'reassembles lost fragments', important: true };
+const other = { ...note, id: 2, title: 'IPv4 fragments', content: 'MTU' };
+
+test('finds terms across fields and shows context for body matches', () => {
+    const results = searchNotes([note, other], '  RADIO   telem LUNAR Fragments ');
+    assert.equal(results.length, 1);
+    assert.match(results[0].snippet, /lost fragments/);
+    assert.deepEqual(searchNotes([note], 'radio potato'), []);
+});
+
+test('prioritises title matches and preserves original order on ties or clear', () => {
+    const list = [note, other];
+    assert.equal(searchNotes(list, 'fragments')[0].note.id, 2);
+    for (const query of ['radio', '  ']) {
+        assert.deepEqual(searchNotes(list, query).map(row => row.note.id), [1, 2]);
+    }
+    assert.equal(searchNotes([{ ...note, tags: null }], 'lunar').length, 1);
+});
+
+test('editing a draft leaves the saved note intact and deduplicates trimmed tags', () => {
+    const draft = draftFor(note);
+    draft.content = 'changed';
+    assert.match(note.content, /lost fragments/);
+    assert.deepEqual(parseTags(draft.tags + ', radio, , RF '), [{id: 0, name:'radio'}, {id: 0, name:'RF'}]);
+    assert.deepEqual(parseTags(''), []);
+});

@@ -1,29 +1,19 @@
-APP_NAME=thoth-notes
-APP_VERSION=v0.10.0
-
-
-.PHONEY: run dev prod clean
-build: $(shell find frontend -type f) $(shell find backend -type f)
-	@CGO_ENABLED=1 wails build --debug
-
-run: build
-	@./build/bin/${APP_NAME}.exe
+.PHONY: dev run build test prod clean
 
 dev:
-	@CGO_ENABLED=1 wails dev
+	wails3 dev
 
-dev.quick:
-	@CGO_ENABLED=1 wails dev -skipbindings -nosyncgomod
+build:
+	wails3 build
+
+run: build
+	wails3 task run
 
 test:
-	@go test ./...
-
-scan:
-	@golangci-lint run
-	@gosec ./...
+	wails3 task test
 
 prod:
-	@CGO_ENABLED=1 wails build -o ${APP_NAME}-${APP_VERSION}.exe -upx -race -nsis
+	wails3 package
 
 clean:
-	rm -f ./build/bin/${APP_NAME}-${APP_VERSION}*
+	rm -rf bin frontend/dist frontend/bindings .task

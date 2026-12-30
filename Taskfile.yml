@@ -1,0 +1,68 @@
+version: '3'
+
+vars:
+  BINARY: 'bin/thothnotes-desktop{{if eq OS "windows"}}.exe{{end}}'
+  TAGS: '{{if eq OS "linux"}}gtk3{{else}}desktop{{end}}{{if .EXTRA_TAGS}},{{.EXTRA_TAGS}}{{end}}'
+
+env:
+  # The SQLite driver uses cgo on every platform.
+  CGO_ENABLED: '1'
+
+tasks:
+  install:
+    dir: frontend
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci
+
+  bindings:
+    sources: ['*.go', 'backend/*.go', go.mod, go.sum]
+    generates: ['frontend/bindings/ThothNotes/backend/noteshandler.ts', 'frontend/bindings/ThothNotes/backend/models.ts']
+    cmds:
+      - wails3 generate bindings -ts -i -clean=true -f '-tags {{.TAGS}}'
+
+  frontend:
+    cmds:
+      - task: install
+      - task: bindings
+      - npm --prefix frontend run build
+
+  build:
+    cmds:
+      - task: frontend
+      - cmd: wails3 generate syso -arch {{ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out thoth_windows_{{ARCH}}.syso
+        platforms: [windows]
+      - go build -tags '{{.TAGS}}{{if ne .DEV "true"}},production{{end}}' {{if ne .DEV "true"}}-ldflags="-s -w{{if eq OS "windows"}} -H windowsgui{{end}}"{{end}} -o {{.BINARY}} .
+
+  run:
+    cmds:
+      - '{{.BINARY}}'
+
+  common:dev:frontend:
+    dir: frontend
+    cmds:
+      - npm run dev
+
+  test:
+    cmds:
+      - task: frontend
+      - npm --prefix frontend run check
+      - npm --prefix frontend test
+      - go test -tags '{{.TAGS}}' ./...
+      - go vet -tags '{{.TAGS}}' ./...
+
+  package:
+    preconditions:
+      - sh: '[ "{{OS}}" = "windows" ]'
+        msg: Run the NSIS installer build on Windows.
+    cmds:
+      - task: build
+      - task: nsis
+
+  nsis:
+    internal: true
+    dir: build/windows/nsis
+    cmds:
+      - wails3 generate webview2bootstrapper -dir .
+      - makensis -DARG_WAILS_{{ARCH | upper}}_BINARY="{{.ROOT_DIR}}/{{.BINARY}}" project.nsi

@@ -2,30 +2,15 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Wails: Production ThothNotes",
+      "name": "Thoth Notes (Wails 3)",
       "type": "go",
       "request": "launch",
       "mode": "exec",
-      "program": "${workspaceFolder}/build/bin/thothnotes-desktop.exe",
-      "preLaunchTask": "build",
-      "cwd": "${workspaceFolder}"
-    },
-    {
-      "name": "Wails: Debug ThothNotes",
-      "type": "go",
-      "request": "launch",
-      "mode": "exec",
-      "program": "${workspaceFolder}/build/bin/thothnotes-desktop.exe",
+      "program": "${workspaceFolder}/bin/thothnotes-desktop",
+      "windows": {
+        "program": "${workspaceFolder}/bin/thothnotes-desktop.exe"
+      },
       "preLaunchTask": "build debug",
-      "cwd": "${workspaceFolder}"
-    },
-    {
-      "name": "Wails: Dev ThothNotes",
-      "type": "go",
-      "request": "launch",
-      "mode": "exec",
-      "program": "${workspaceFolder}/build/bin/thothnotes-desktop.exe",
-      "preLaunchTask": "build dev",
       "cwd": "${workspaceFolder}"
     }
   ]
