@@ -4,7 +4,6 @@ import (
 	"embed"
 	"log"
 	"os"
-	"path/filepath"
 
 	"ThothNotes/backend"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,7 +17,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	store := backend.NewStore(filepath.Join(home, "notes.db"))
+	store := backend.NewNotebook(home, os.Getenv("THOTH_HOME"))
 	defer store.Close()
 
 	app := application.New(application.Options{
@@ -26,8 +25,11 @@ func main() {
 		Services: []application.Service{
 			application.NewService(backend.NewNotesHandlers(store)),
 		},
-		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Assets: application.AssetOptions{
+			Handler:    application.AssetFileServerFS(assets),
+			Middleware: store.ImageMiddleware,
+		},
+		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Thoth Notes",

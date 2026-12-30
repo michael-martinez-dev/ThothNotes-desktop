@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, tick } from 'svelte';
     import { NotesHandler, type Note } from '../bindings/ThothNotes/backend';
-    import { draftFor, parseTags, type Draft } from './utils/notebook';
+    import { draftFor, parseTags, searchableBody, type Draft } from './utils/notebook';
     import NotesList from './components/NotesList.svelte';
     import NotesPage from './components/NotesPage.svelte';
     import NoteForm from './components/NoteForm.svelte';
@@ -58,6 +58,17 @@
         if (busy || !loaded || confirmation.open) return;
         const change = async () => {
             error = '';
+            if (draft) {
+                busy = true;
+                try {
+                    await NotesHandler.DiscardImages();
+                } catch (err) {
+                    error = 'Could not close draft: ' + err;
+                    return;
+                } finally {
+                    busy = false;
+                }
+            }
             selectedID = note?.id;
             draft = edit ? draftFor(note) : undefined;
             await tick();
@@ -106,7 +117,7 @@
     }
 
     function shortcut(event: KeyboardEvent) {
-        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || confirmation.open) return;
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing || document.querySelector('dialog[open]')) return;
         switch (event.key.toLowerCase()) {
             case 's': event.preventDefault(); void save(); break;
             case 'k': event.preventDefault(); search?.focus(); search?.select(); break;
@@ -136,7 +147,7 @@
     </nav>
     <main bind:this={reader}>
         {#if draft}
-            <NoteForm bind:draft {busy} {dirty} {save} cancel={() => navigate(selected)} />
+            <NoteForm bind:draft bind:busy {dirty} {save} cancel={() => navigate(selected)} />
         {:else if selected}
             <NotesPage note={selected} {busy} edit={() => navigate(selected, true)} />
         {:else if loaded}
@@ -155,7 +166,7 @@
         {#each important as note (note.id)}
             <button class="row" disabled={busy} onclick={() => navigate(note)}>
                 <strong>{note.title || 'Untitled'}</strong>
-                <small>{note.summary || note.content.slice(0,100)}</small>
+                <small>{note.summary || searchableBody(note.content).slice(0,100)}</small>
             </button>
         {:else}
             <p>Mark a note as important in the editor to keep it here.</p>
