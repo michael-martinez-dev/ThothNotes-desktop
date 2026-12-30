@@ -102,6 +102,21 @@ External Markdown image URLs remain external.
   and note bodies. Clear the search with Escape. **Important** filters the results.
 - Save before closing the window. The discard prompt covers navigation inside the app.
 
+## Recall
+
+While you read or pause during writing, Recall looks for up to three other
+notes with overlapping terms. On wide windows look above Important notes.
+In a narrow window, expand Recall above the editor. The panel stays hidden
+when there is no strong match.
+
+Each suggestion shows shared terms and an excerpt. Click it to read the
+saved note. Press Escape to return without saving or discarding your draft.
+
+Matching runs locally in memory. It favors titles, tags, summaries and terms
+that appear in fewer notes. It also considers note text and image captions.
+A single shared word is insufficient. Recall does not interpret image pixels,
+generate connections, or modify notes or tags.
+
 ## Build and test
 
 | Command | Purpose |

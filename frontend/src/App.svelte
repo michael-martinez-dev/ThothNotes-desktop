@@ -5,6 +5,7 @@
     import NotesList from './components/NotesList.svelte';
     import NotesPage from './components/NotesPage.svelte';
     import NoteForm from './components/NoteForm.svelte';
+    import Recall from './components/Recall.svelte';
 
     let notes = $state.raw<Note[]>([]);
     let selectedID = $state<number>();
@@ -161,6 +162,7 @@
         {/if}
     </main>
     <aside>
+        <Recall {notes} {selected} {draft} {busy} />
         <h2>Important notes <span>{important.length}</span></h2>
         {#each important as note (note.id)}
             <button class="row" disabled={busy} onclick={() => navigate(note)}>
