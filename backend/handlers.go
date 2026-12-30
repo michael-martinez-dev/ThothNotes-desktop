@@ -2,6 +2,7 @@ package backend
 
 type NotesHandler struct {
 	store *Store
+	drop  imageDrop
 }
 
 func NewNotesHandlers(store *Store) *NotesHandler {

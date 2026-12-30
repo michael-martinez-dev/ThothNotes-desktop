@@ -242,3 +242,49 @@ func TestRejectInvalidImagesAndPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeDropOnlyConsumesLatestTokenOnce(t *testing.T) {
+	store := backend.NewNotebook("", t.TempDir())
+	defer store.Close()
+	h := backend.NewNotesHandlers(store)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Lunar map.png")
+	data := pngData(t)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	invalid := filepath.Join(dir, "invalid.png")
+	if err := os.WriteFile(invalid, []byte("plain text"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	stale := backend.QueueImageDrop(h, []string{path})
+	token := backend.QueueImageDrop(h, []string{path, invalid, dir, "relative.png"})
+	for _, bad := range []string{"", path, stale} {
+		if _, err := h.StageDroppedImages(bad); err == nil {
+			t.Fatal("accepted invalid token")
+		}
+	}
+	results, err := h.StageDroppedImages(token)
+	if err != nil || len(results) != 4 {
+		t.Fatalf("drop: %v %v", results, err)
+	}
+	if _, err := h.StageDroppedImages(token); err == nil {
+		t.Fatal("reused a drop")
+	}
+	first := results[0]
+	if first.Name != "Lunar map.png" || first.Error != "" || first.ID == "" {
+		t.Fatalf("first result: %+v", first)
+	}
+	if got := requestImage(store, first.ID); got.Code != 200 || !bytes.Equal(got.Body.Bytes(), data) {
+		t.Fatal("preview differed from dropped file")
+	}
+	for _, other := range results[1:] {
+		if other.Error == "" || other.ID != "" {
+			t.Fatalf("invalid file accepted: %+v", other)
+		}
+	}
+	h.DiscardImages()
+	if requestImage(store, first.ID).Code != 404 {
+		t.Fatal("drop survived cancel")
+	}
+}

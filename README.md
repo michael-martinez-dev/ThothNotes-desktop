@@ -64,6 +64,22 @@ THOTH_HOME="$HOME/thoth-sandbox" wails3 dev
 3. Open **Preview** to check the image, then save. Click an image in the reader
    or preview to enlarge it. Press Escape to close it.
 
+### Pasting from Windows into WSL
+
+Use **Win + Shift + S** to take a screenshot, then press **Ctrl + V** in the
+note body. You can also copy one local image in File Explorer and click
+**Paste image**. If a Windows drag never reaches the WSL window, use that
+copy-and-paste route or **Add image**. A dashed outline shows when Thoth
+recognizes the note body as a drop target.
+
+On WSL, **Paste image** and paste shortcuts that deliver no usable content
+to WebKit use Windows PowerShell to read the image on demand. This requires
+WSL interoperability and the default Windows mount at `/mnt/c`. The image
+travels through a pipe without a temporary file. Ordinary text paste stays
+in the editor.
+
+### Limits and storage
+
 Thoth accepts PNG, JPEG, GIF and WebP images up to 12 MiB and 24 megapixels each,
 with up to 48 MiB of unique new images staged per draft. Canceling the draft
 discards the staged bytes. If saving fails, you can retry without reattaching.

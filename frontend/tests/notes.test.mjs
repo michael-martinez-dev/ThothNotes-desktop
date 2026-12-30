@@ -41,3 +41,14 @@ test('managed images are searchable by caption, without leaking storage IDs', as
     assert.equal(imageMarkdown('screen.png', id, 0), '![screen](thoth-asset://' + id + ')');
     assert.equal(imageMarkdown('x](bad)[abc].png', id, 0).split('](').length, 2);
 });
+
+test('WebKit image items work without files and never duplicate a paste', async () => {
+    const { transferFiles } = await import('../src/utils/images.ts');
+    const image = new File(['pixels'], 'snip.png', { type: 'image/png' });
+    const text = {kind: 'string', type: 'text/plain'};
+    const items = [text, {kind: 'file', getAsFile: () => image}, {kind: 'file', getAsFile: () => null}];
+    assert.deepEqual(transferFiles({files: [], items}), [image]);
+    assert.deepEqual(transferFiles({files: [image], items}), [image]);
+    assert.deepEqual(transferFiles({items: [text]}), []);
+    assert.deepEqual(transferFiles(null), []);
+});

@@ -17,3 +17,15 @@ export function imageData(file: File): Promise<string> {
         reader.readAsDataURL(file);
     });
 }
+
+// WebKit sometimes populates only items. Prefer files when both contain
+// the same screenshot so a single paste inserts exactly one reference.
+export function transferFiles(data: DataTransfer | null): File[] {
+    if (data?.files?.length) return Array.from(data.files);
+    const files: File[] = [];
+    for (const item of Array.from(data?.items ?? [])) {
+        const file = item.kind === 'file' && item.getAsFile();
+        if (file) files.push(file);
+    }
+    return files;
+}

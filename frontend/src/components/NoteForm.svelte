@@ -1,8 +1,9 @@
 <script lang="ts">
     import type { Draft } from '../utils/notebook';
-    import { tick } from 'svelte';
+    import { Events } from '@wailsio/runtime';
+    import { onMount, tick } from 'svelte';
     import { NotesHandler } from '../../bindings/ThothNotes/backend';
-    import { imageData, imageMarkdown } from '../utils/images';
+    import { imageData, imageMarkdown, transferFiles } from '../utils/images';
     import Markdown from './Markdown.svelte';
 
     let { draft = $bindable(), dirty, busy = $bindable(), save, cancel }: {
@@ -16,45 +17,95 @@
     let importing = $state(false);
     let imageError = $state('');
 
-    async function attach(files: File[]) {
-        if (!files.length || busy || preview || !editor) return;
+    type ImageResult = {name: string, id: string, error?: string};
+    let windowsClipboard = $state(false);
+    let pasteTimer: ReturnType<typeof setTimeout> | undefined;
+
+    onMount(() => {
+        void NotesHandler.WindowsClipboardAvailable().then(enabled => { windowsClipboard = enabled; }).catch(() => {});
+        const off = Events.On('thoth:image-drop', ({data}) => {
+            void insert(() => NotesHandler.StageDroppedImages(data));
+        });
+        return () => { off(); clearTimeout(pasteTimer); };
+    });
+
+    async function insert(stage: () => Promise<ImageResult[] | null>) {
+        if (busy || preview || !editor || document.querySelector('dialog[open]')) return;
         const { selectionStart, selectionEnd } = editor;
         imageError = '';
         importing = busy = true;
-        const links: string[] = [];
-        const failures: string[] = [];
-        for (const file of files) {
-            try {
-                const id = await NotesHandler.StageImage(file.name, await imageData(file));
-                links.push(imageMarkdown(file.name, id, width));
-            } catch (err) {
-                failures.push(file.name + ' — ' + err);
+        try {
+            const results = await stage() ?? [];
+            const links = results.filter(r => r.id).map(r => imageMarkdown(r.name, r.id, width));
+            imageError = results.filter(r => r.error).map(r => r.name + ' — ' + r.error).join(' · ');
+            if (links.length) {
+                editor.setRangeText(links.join('\n') + '\n', selectionStart, selectionEnd, 'end');
+                draft.content = editor.value;
             }
+        } catch (err) {
+            imageError = String(err);
+        } finally {
+            importing = busy = false;
+            await tick();
+            editor?.focus();
         }
-        imageError = failures.join(' · ');
-        if (links.length) {
-            editor.setRangeText(links.join('\n') + '\n', selectionStart, selectionEnd, 'end');
-            draft.content = editor.value;
-        }
-        importing = busy = false;
-        await tick();
-        editor.focus();
+    }
+
+    function attach(files: File[]) {
+        if (!files.length) return;
+        void insert(async () => {
+            const results: ImageResult[] = [];
+            for (const file of files) {
+                const name = file.name || 'Image';
+                try {
+                    results.push({name, id: await NotesHandler.StageImage(name, await imageData(file))});
+                } catch (err) {
+                    results.push({name, id: '', error: String(err)});
+                }
+            }
+            return results;
+        });
+    }
+
+    function pasteWindowsImage() {
+        clearTimeout(pasteTimer);
+        void insert(async () => [{name: 'Pasted image', id: await NotesHandler.StageClipboardImage()}]);
+    }
+
+    function pasteShortcut(event: KeyboardEvent) {
+        if (!windowsClipboard || !event.isTrusted || !event.ctrlKey || event.altKey ||
+            event.key.toLowerCase() !== 'v' || event.repeat) return;
+        // Let normal paste win. WebKit can omit the paste event altogether
+        // when the Windows clipboard has pixels but no text.
+        clearTimeout(pasteTimer);
+        const target = editor;
+        pasteTimer = setTimeout(() => {
+            if (target === editor && document.activeElement === target) pasteWindowsImage();
+        }, 200);
     }
 
     function paste(event: ClipboardEvent) {
-        const files = Array.from(event.clipboardData?.files ?? []);
+        clearTimeout(pasteTimer);
+        const data = event.clipboardData;
+        const files = transferFiles(data);
         if (files.length) {
             event.preventDefault();
-            void attach(files);
+            attach(files);
+        } else if (windowsClipboard && event.isTrusted && !data?.getData('text/plain')) {
+            event.preventDefault();
+            pasteWindowsImage();
         }
     }
 
     function drop(event: DragEvent) {
-        const files = Array.from(event.dataTransfer?.files ?? []);
-        if (files.length) {
-            event.preventDefault();
-            void attach(files);
-        }
+        const files = transferFiles(event.dataTransfer);
+        if (!files.length) return;
+        event.preventDefault();
+        // The browser already gave us the files. Skip Wails' second pass
+        // on Windows. GTK instead sends a native window event.
+        event.stopPropagation();
+        editor?.classList.remove('file-drop-target-active');
+        attach(files);
     }
 </script>
 
@@ -78,6 +129,10 @@
                 </svg>
                 {importing ? 'Adding…' : 'Add image'}
             </button>
+            {#if windowsClipboard}
+                <button type="button" class="quiet" disabled={busy} onclick={pasteWindowsImage}
+                    title="Paste a Windows screenshot or one copied image file">Paste image</button>
+            {/if}
             <select aria-label="Image width" bind:value={width} disabled={busy}>
                 <option value={0}>Fit</option>
                 {#each [240, 480, 720] as size}<option value={size}>{size} px</option>{/each}
@@ -91,14 +146,15 @@
     {#if preview}
         <Markdown content={draft.content} preview />
     {:else}
-        <textarea class="content" aria-label="Content" disabled={busy} bind:this={editor}
-            onpaste={paste} ondrop={drop}
+        <textarea id="note-body" data-file-drop-target class="content" aria-label="Content" disabled={busy} bind:this={editor}
+            onkeydown={pasteShortcut} onpaste={paste} ondropcapture={drop}
             ondragover={event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); }}
             bind:value={draft.content} placeholder="Write Markdown, paste a screenshot or drop an image…"></textarea>
     {/if}
 </form>
 
 <style>
+    textarea:global(.file-drop-target-active) { outline: 2px dashed currentColor; outline-offset: -5px; }
     input[type="file"] { display: none; }
     .filters { flex-wrap: wrap; }
     .attach { margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; color: var(--ink); }

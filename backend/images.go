@@ -65,6 +65,13 @@ func (h *NotesHandler) StageImage(name, encoded string) (string, error) {
 	if err != nil {
 		return "", errors.New("invalid image data")
 	}
+	return h.stageBytes(name, data)
+}
+
+func (h *NotesHandler) stageBytes(name string, data []byte) (string, error) {
+	if len(data) > maxImageBytes {
+		return "", errors.New("each image must be at most 12 MiB")
+	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || !supportedFormat(format) {
 		return "", errors.New("choose a PNG, JPEG, GIF or WebP image")
