@@ -32,6 +32,40 @@ builds the frontend and starts Vite on loopback port 9245. The Linux task
 selects GTK 3 automatically. Remove the old Wails 2 command and host override
 from any local scripts. Set `WAILS_VITE_PORT` to use another port.
 
+## Android phone preview
+
+This experimental build runs the same frontend and Go services on an ARM64
+Android phone (Android 7.0 or newer). The launcher name is **Thoth Preview**.
+The package `dev.michaelmartinez.thothnotes.preview` keeps its own notebook
+in app-private storage. Nothing syncs with the desktop. Use sample notes.
+Uninstalling the preview removes its notebook.
+
+Build from x86-64 Linux or WSL2 with the Go, Node and Wails versions above.
+Install OpenJDK 21 and the [Linux Android command-line tools](https://developer.android.com/tools/sdkmanager).
+In WSL, use the Linux SDK and NDK. Windows platform tools can still handle
+the USB installation. Adjust `ANDROID_HOME` if your SDK is elsewhere.
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+wails3 task android:apk
+```
+
+The task builds and verifies `bin/Thoth-Preview-arm64.apk` using the Android
+host and Gradle wrapper from the pinned Wails module. The first build downloads
+dependencies. No emulator, connected phone or running dev server is required.
+
+If `adb devices` lists the phone, run `adb install -r bin/Thoth-Preview-arm64.apk`.
+If only Windows sees the phone, run `explorer.exe bin` in WSL and use Windows
+ADB from that folder. You can also copy the APK to the phone and open it there.
+Keep using the same debug signing key for updates. An APK built on another
+machine may use a different key and fail to install over an existing preview.
+
+Try portrait and landscape. Create a test note, bring up the keyboard, add
+an image, save and reopen the app. Then write another note on the same topic
+and check Recall. The layout is intentionally unchanged for this baseline.
+
 ## Notebook storage and upgrades
 
 Close the previous version before launching this one. The default notebook is

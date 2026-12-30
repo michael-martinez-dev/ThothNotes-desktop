@@ -1,4 +1,4 @@
-//go:build !linux || server
+//go:build !linux || android || server
 
 package backend
 
