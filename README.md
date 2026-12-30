@@ -32,19 +32,65 @@ builds the frontend and starts Vite on loopback port 9245. The Linux task
 selects GTK 3 automatically. Remove the old Wails 2 command and host override
 from any local scripts. Set `WAILS_VITE_PORT` to use another port.
 
-## Existing notebooks
+## Notebook storage and upgrades
 
-Both versions use `~/notes.db`. Close Thoth and copy the database before
-trying a new build. On Linux you can run the following while Thoth is closed.
+Close the previous version before launching this one. The default notebook is
+`~/.thoth/`. If there is no database there yet and `~/notes.db` exists, Thoth
+takes a SQLite snapshot including committed WAL changes, checks its integrity,
+foreign keys and required columns, then publishes it as `~/.thoth/notes.db`.
+The original remains in place. Existing notebooks take precedence on later
+launches. Edits made in the older app after migration do not sync across.
+
+Thoth adds the `assets` and `note_assets` tables without rebuilding note or tag
+tables. Original images live under `assets/images/` inside the notebook.
+**Close Thoth and copy the entire notebook directory for backups or moves.**
+Copying only the SQLite file omits the images.
+
+To try a separate notebook, set `THOTH_HOME` to its directory. A custom
+directory opens its own `notes.db` and skips the import from your home folder.
+Use a local filesystem that supports SQLite locking and hard links.
 
 ```sh
-if [ -f ~/notes.db ]; then cp -n ~/notes.db ~/notes.db.before-wails3; fi
+THOTH_HOME="$HOME/thoth-sandbox" wails3 dev
 ```
 
-Thoth creates tables in an empty database. It checks existing tables without
-rewriting them. If required fields are missing, it reports an error and leaves
-the notebook in place. Existing duplicate tags and unknown creation dates
-remain intact. A failed save leaves the draft open for retry.
+## Images
+
+1. Put the cursor in the note body in **Write** mode. Choose **Add image**,
+   paste a screenshot or drop image files into the text area.
+2. Use **Fit** or choose an image width before insertion. Edit the text
+   between the square brackets to give the image a searchable description.
+   For an existing image, change the optional `"width=480"` in the Markdown.
+3. Open **Preview** to check the image, then save. Click an image in the reader
+   or preview to enlarge it. Press Escape to close it.
+
+### Pasting from Windows into WSL
+
+Use **Win + Shift + S** to take a screenshot, then press **Ctrl + V** in the
+note body. You can also copy one local image in File Explorer and click
+**Paste image**. [WSLg doesn't forward drags from Windows File Explorer](https://github.com/microsoft/wslg/issues/84)
+to the Linux editor. If you see a crossed-out cursor, use **Ctrl + C** in
+Explorer and **Paste image** in Thoth, or choose **Add image**.
+To test drag-and-drop within WSL, drag from a Linux file manager into the
+note body in **Write** mode. A dashed outline indicates a recognized target.
+
+On WSL, **Paste image** and paste shortcuts that deliver no usable content
+to WebKit use Windows PowerShell to read the image on demand. This requires
+WSL interoperability and the default Windows mount at `/mnt/c`. The image
+travels through a pipe without a temporary file. Ordinary text paste stays
+in the editor.
+
+### Limits and storage
+
+Thoth accepts PNG, JPEG, GIF and WebP images up to 12 MiB and 24 megapixels each,
+with up to 48 MiB of unique new images staged per draft. Canceling the draft
+discards the staged bytes. If saving fails, you can retry without reattaching.
+
+The `thoth-asset://` references identify the original bytes by SHA-256. Identical
+files share one copy even with different filenames. Copying an image reference
+works within the same notebook. Removing a reference or deleting a note unlinks
+it but retains the original on disk, even after the last link is gone.
+External Markdown image URLs remain external.
 
 ## Use
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { formatContent } from '../utils/Files';
+    import Markdown from './Markdown.svelte';
     import type { Note } from '../../bindings/ThothNotes/backend';
 
     let { note, busy, edit }: { note: Note, busy: boolean, edit: () => void } = $props();
@@ -24,5 +24,5 @@
         <div class="tags">{#each tags as name}<span>{name}</span>{/each}</div>
     {/if}
     {#if note.summary}<p class="summary">{note.summary}</p>{/if}
-    <div class="markdown">{@html formatContent(note.content)}</div>
+    <Markdown content={note.content} />
 </article>

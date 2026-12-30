@@ -3,6 +3,16 @@ import highlight from 'highlight.js';
 import DOMPurify from 'dompurify';
 
 class NoteRenderer extends Renderer {
+    image(href: string, title: string, text: string) {
+        const asset = /^thoth-asset:\/\/([a-f0-9]{64})$/.exec(href);
+        if (!asset) return super.image(href, title, text);
+        const width = /^width=([1-9]\d{0,3})$/.exec(title)?.[1];
+        const size = width ? ` width="${width}"` : '';
+        // Only the internal, hash-addressed route is allowed through the sanitizer.
+        // The Markdown parser has already escaped the alt text.
+        return `<button type="button" class="notebook-image" title="Enlarge image"><img src="/thoth-images/${asset[1]}" alt="${text || 'Image'}"${size}></button>`;
+    }
+
     listitem(text: string) {
         // Loose lists wrap the first line in a paragraph.
         const task = /^(<p>)?\[([ xX]?)\](?:[ \t]+|$)/.exec(text);

@@ -31,8 +31,9 @@ export function searchNotes(notes: Note[], query: string) {
     const terms = [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))];
     return notes.flatMap(note => {
         const tags = note.tags?.map(tag => tag.name).join(', ') ?? '';
-        const fields = [note.title, tags, note.summary, note.content];
-        if (!terms.length) return [{ note, score: 0, snippet: excerpt(note.summary || note.content, []) }];
+        const body = searchableBody(note.content);
+        const fields = [note.title, tags, note.summary, body];
+        if (!terms.length) return [{ note, score: 0, snippet: excerpt(note.summary || body, []) }];
         const lower = fields.map(field => field.toLowerCase());
         let score = 0;
         let lastField = 0;
@@ -42,7 +43,12 @@ export function searchNotes(notes: Note[], query: string) {
             score += fields.length - index;
             lastField = Math.max(lastField, index);
         }
-        const detail = lastField ? fields[lastField] : note.summary || tags || note.content;
+        const detail = lastField ? fields[lastField] : note.summary || tags || body;
         return [{ note, score, snippet: excerpt(detail, terms) }];
     }).sort((a, b) => b.score - a.score);
+}
+
+// Keep captions searchable without filling results with opaque image IDs.
+export function searchableBody(text: string) {
+    return text.replace(/!\[([^\]\n]*)\]\(thoth-asset:\/\/[a-f0-9]{64}(?: "width=\d+")?\)/g, '$1');
 }

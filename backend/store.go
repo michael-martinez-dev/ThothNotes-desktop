@@ -11,9 +11,12 @@ import (
 )
 
 type Store struct {
-	db   *gorm.DB
-	path string
-	mu   sync.Mutex
+	db       *gorm.DB
+	path     string
+	legacy   string
+	imagesMu sync.Mutex
+	staged   map[string]pendingImage
+	mu       sync.Mutex
 }
 
 func NewStore(path string) *Store {
@@ -27,6 +30,9 @@ func (s *Store) open() error {
 	if s.db != nil {
 		return nil
 	}
+	if err := s.prepare(); err != nil {
+		return err
+	}
 	db, err := openDatabase(s.path)
 	if err != nil {
 		return err
@@ -36,7 +42,11 @@ func (s *Store) open() error {
 }
 
 func openDatabase(path string) (*gorm.DB, error) {
-	db, err := gorm.Open(sqlite.Open(path), &gorm.Config{})
+	uri, err := databaseURI(path, false)
+	if err != nil {
+		return nil, err
+	}
+	db, err := gorm.Open(sqlite.Open(uri), &gorm.Config{})
 	if err != nil {
 		return nil, err
 	}
@@ -46,14 +56,27 @@ func openDatabase(path string) (*gorm.DB, error) {
 	}
 	// Serialize local writes, including the tag lookup and insert.
 	pool.SetMaxOpenConns(1)
-	if err := initializeNotebook(db); err != nil {
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := initializeNotebook(tx); err != nil {
+			return err
+		}
+		return initializeAssets(tx)
+	}); err != nil {
 		pool.Close()
 		return nil, err
 	}
 	return db, nil
 }
 
-// Wails 3 needs no schema changes. Only create tables for new notebooks.
+const notebookColumns = `
+		SELECT n.id, n.title, n.summary, n.content, n.created_date, n.updated_date,
+		       n.important, t.id, t.name
+		FROM notes n
+		LEFT JOIN note_tags nt ON nt.note_id = n.id
+		LEFT JOIN tags t ON t.id = nt.tag_id
+		LIMIT 0`
+
+// Only create the core tables for new notebooks.
 // SQLite migrations can rebuild populated tables when their original DDL differs.
 func initializeNotebook(db *gorm.DB) error {
 	var count int
@@ -61,18 +84,10 @@ func initializeNotebook(db *gorm.DB) error {
 		return err
 	}
 	if count == 0 {
-		return db.Transaction(func(tx *gorm.DB) error {
-			return tx.AutoMigrate(&Note{}, &Tag{})
-		})
+		return db.AutoMigrate(&Note{}, &Tag{})
 	}
 	// Resolve every column without loading any rows or modifying an existing file.
-	rows, err := db.Raw(`
-		SELECT n.id, n.title, n.summary, n.content, n.created_date, n.updated_date,
-		       n.important, t.id, t.name
-		FROM notes n
-		LEFT JOIN note_tags nt ON nt.note_id = n.id
-		LEFT JOIN tags t ON t.id = nt.tag_id
-		LIMIT 0`).Rows()
+	rows, err := db.Raw(notebookColumns).Rows()
 	if err != nil {
 		return fmt.Errorf("incompatible notes.db schema: %w", err)
 	}
@@ -132,7 +147,7 @@ func (s *Store) Create(note Note) (Note, error) {
 	if err := s.open(); err != nil {
 		return Note{}, err
 	}
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.writeNote(&note, func(tx *gorm.DB) error {
 		tags, err := resolveTags(tx, note.Tags)
 		if err != nil {
 			return err
@@ -153,7 +168,7 @@ func (s *Store) Update(note Note) (Note, error) {
 		return Note{}, err
 	}
 	var saved Note
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.writeNote(&note, func(tx *gorm.DB) error {
 		if err := tx.First(&saved, "id = ?", note.ID).Error; err != nil {
 			return err
 		}
@@ -184,6 +199,9 @@ func (s *Store) Delete(id int) error {
 		return err
 	}
 	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM note_assets WHERE note_id = ?", id).Error; err != nil {
+			return err
+		}
 		result := tx.Select("Tags").Delete(&Note{ID: id})
 		if result.Error != nil {
 			return result.Error
