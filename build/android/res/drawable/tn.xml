@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp" android:height="192dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Keep the complete monogram inside the adaptive icon safe circle. -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M27 39 H52 Q53 39 53 40 V45.5 Q53 46.5 52 46.5 H43.5 V68 Q43.5 69 42.5 69 H36.5 Q35.5 69 35.5 68 V46.5 H27 Q26 46.5 26 45.5 V40 Q26 39 27 39 Z"/>
+    <path android:fillColor="#FF8254"
+        android:pathData="M56 39 H62 Q63 39 63.5 39.8 L74 55 V40 Q74 39 75 39 H81 Q82 39 82 40 V68 Q82 69 81 69 H75 Q74 69 73.5 68.2 L63 53 V68 Q63 69 62 69 H56 Q55 69 55 68 V40 Q55 39 56 39 Z"/>
+</vector>

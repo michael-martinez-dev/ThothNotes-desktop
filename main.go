@@ -13,6 +13,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed build/appicon.png
+var appIcon []byte
+
 func main() {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -24,6 +27,7 @@ func main() {
 
 	app := application.New(application.Options{
 		Name: "Thoth Notes",
+		Icon: appIcon,
 		Services: []application.Service{
 			application.NewService(handler),
 		},

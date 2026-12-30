@@ -133,3 +133,39 @@ form label, .status { font-size: .87rem; color: var(--muted); }
     aside { display: contents; }
     aside > h2, aside > button, aside > p { display: none; }
 }
+
+/* Single page on phones, including landscape. Keep the list mounted so its
+   search, filter and scroll position survive a trip through Recall. */
+#app { height: 100dvh; }
+header.phone { padding: .4rem 1rem; min-width: 0; gap: .5rem; }
+header.phone .brand { font-size: 1.35rem; font-weight: 700; letter-spacing: -.04em; }
+header.phone button, .phone button, .phone select { min-height: 44px; }
+.phone .close, .phone .back { display: flex; align-items: center; justify-content: center; padding: 0; }
+.phone .close { min-width: 44px; }
+.phone .back { min-width: 0; gap: .5rem; color: var(--accent); }
+.phone .back svg { flex-shrink: 0; }
+.phone .back span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workspace.phone { display: flex; flex-direction: column; }
+.phone nav, .phone main { flex: 1; min-height: 0; padding: 1rem; }
+.phone nav { padding-block: .5rem 0; border: 0; background: var(--bg); }
+.phone nav > :not(.results) { flex-shrink: 0; }
+.phone .results { min-height: 0; }
+.phone .result { border-bottom: 1px solid var(--line); border-radius: 0; }
+.phone .row { padding-inline: .15rem; font-size: 1rem; }
+.phone .delete { min-width: 44px; align-items: center; justify-content: center; }
+.phone .filters { font-size: .9rem; }
+.phone nav .new, .phone.reading nav, .phone:not(.reading) main, .phone kbd { display: none; }
+.phone .dates { gap: .1rem 1rem; }
+.phone h1 { font-size: 1.65rem; min-width: 0; }
+.phone input:not([type="checkbox"]), .phone textarea { font-size: 16px; }
+.phone form > .actions { position: sticky; top: -1rem; z-index: 1; background: var(--bg);
+    margin: -1rem -1rem 0; padding: .45rem 1rem; border-bottom: 1px solid var(--line); }
+.phone .important { min-height: 40px; }
+.phone .reader-controls { display: flex; gap: .7rem; padding: .75rem 1rem;
+    border-top: 1px solid var(--line); background: var(--panel); }
+.reader-controls button { display: flex; align-items: center; justify-content: center; gap: .55rem; }
+.reader-controls .primary { flex: 1; }
+.reader-controls [aria-pressed="true"] { color: var(--accent); }
+@media (max-width: 450px) {
+    dialog { max-width: 94vw; }
+}

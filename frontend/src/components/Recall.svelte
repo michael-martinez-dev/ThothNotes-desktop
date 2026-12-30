@@ -3,10 +3,12 @@
     import type { Note } from '../../bindings/ThothNotes/backend';
     import type { Draft } from '../utils/notebook';
     import { buildRecall } from '../utils/recall';
+    import Icon from './Icon.svelte';
     import NotesPage from './NotesPage.svelte';
 
-    let { notes, selected, draft, busy }: {
-        notes: Note[], selected?: Note, draft?: Draft, busy: boolean
+    let { notes, selected, draft, busy, open, inline = false, expanded = $bindable() }: {
+        notes: Note[], selected?: Note, draft?: Draft, busy: boolean,
+        open?: (note: Note) => void, inline?: boolean, expanded?: boolean
     } = $props();
 
     const recall = $derived(buildRecall(notes));
@@ -14,8 +16,7 @@
     let opened = $state.raw<Note>();
     let reader: HTMLDialogElement;
     let width = $state(window.innerWidth);
-    let expanded = $state<boolean>();
-    const showing = $derived(expanded ?? width > 960);
+    const showing = $derived(expanded ?? (!inline && width > 960));
 
     $effect(() => {
         const source = draft;
@@ -45,18 +46,18 @@
 
 <svelte:window bind:innerWidth={width} />
 {#if matches.length}
-    <section aria-label="Recall">
+    <section class={{inline}} aria-label="Recall">
         <button class="toggle" aria-expanded={showing} onclick={() => expanded = !showing}>
-            <strong>Recall</strong>
+            {#if inline}<Icon name="history" size={19}/>{/if}<strong>Recall</strong>
             <span>{matches.length}</span>
-            {#if !showing}<small>{matches[0].note.title || 'Untitled'}</small>{/if}
+            {#if !showing && !inline}<small>{matches[0].note.title || 'Untitled'}</small>{/if}
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
                 <path d={showing ? 'M3 10l5-5 5 5' : 'M3 6l5 5 5-5'} />
             </svg>
         </button>
         {#if showing}
             {#each matches as {note, shared, excerpt} (note.id)}
-                <button class="match" disabled={busy} onclick={() => preview(note)} aria-haspopup="dialog">
+                <button class="match" disabled={busy} onclick={() => open ? open(note) : preview(note)} aria-haspopup={open ? undefined : 'dialog'}>
                     <strong>{note.title || 'Untitled'}</strong>
                     <small>{dateLabel(note.created_date)}</small>
                     {#if excerpt}<span>{excerpt}</span>{/if}
@@ -67,7 +68,7 @@
     </section>
 {/if}
 
-<dialog bind:this={reader} aria-label="Recalled note" onclose={() => opened = undefined}>
+<dialog class={{phone: inline}} bind:this={reader} aria-label="Recalled note" onclose={() => opened = undefined}>
     <div class="actions">
         <strong>Recall</strong>
         <button class="quiet" onclick={() => reader.close()}>{draft ? 'Back to draft' : 'Back to note'}</button>
@@ -93,4 +94,9 @@
         section { grid-column: 2; grid-row: 1; background: var(--panel); max-height: 35vh;
             padding: .35rem 1rem; margin: 0; overflow: auto; min-width: 0; }
     }
+    section.inline { display: block; padding: .3rem; max-height: none; margin: 1rem 0 0;
+        border: 1px solid var(--line); background: var(--panel); border-radius: .75rem; }
+    .inline .toggle { min-height: 44px; color: var(--accent); }
+    .inline .match { margin-top: .25rem; }
+    dialog.phone { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; }
 </style>

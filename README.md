@@ -35,8 +35,8 @@ from any local scripts. Set `WAILS_VITE_PORT` to use another port.
 ## Android phone preview
 
 This experimental build runs the same frontend and Go services on an ARM64
-Android phone (Android 7.0 or newer). The launcher name is **Thoth Preview**.
-The package `dev.michaelmartinez.thothnotes.preview` keeps its own notebook
+Android phone (Android 7.0 or newer). The launcher name is **Thoth Mobile**.
+The package `dev.michaelmartinez.thothnotes.preview.mobile` keeps its own notebook
 in app-private storage. Nothing syncs with the desktop. Use sample notes.
 Uninstalling the preview removes its notebook.
 
@@ -52,19 +52,33 @@ sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.
 wails3 task android:apk
 ```
 
-The task builds and verifies `bin/Thoth-Preview-arm64.apk` using the Android
+The task builds and verifies `bin/Thoth-Mobile-arm64.apk` using the Android
 host and Gradle wrapper from the pinned Wails module. The first build downloads
 dependencies. No emulator, connected phone or running dev server is required.
 
-If `adb devices` lists the phone, run `adb install -r bin/Thoth-Preview-arm64.apk`.
+If `adb devices` lists the phone, run `adb install -r bin/Thoth-Mobile-arm64.apk`.
 If only Windows sees the phone, run `explorer.exe bin` in WSL and use Windows
 ADB from that folder. You can also copy the APK to the phone and open it there.
 Keep using the same debug signing key for updates. An APK built on another
 machine may use a different key and fail to install over an existing preview.
 
-Try portrait and landscape. Create a test note, bring up the keyboard, add
-an image, save and reopen the app. Then write another note on the same topic
-and check Recall. The layout is intentionally unchanged for this baseline.
+Thoth Mobile can coexist with the earlier Thoth Preview build. The two
+notebooks are independent.
+
+### Phone navigation
+
+- Use **Notes** and **Important** to filter the notebook. Tap **+** to write.
+- Tap a note to read full screen. Use the star to toggle its importance or
+  **Edit note** to make changes. Cancel or Android Back checks for unsaved edits.
+- Expand **Recall** below the summary and tap a match to follow it. The back
+  arrow and Android Back retrace your steps, restoring the previous reading
+  position and expanded section. Revisiting an earlier note resumes that visit.
+- **X** returns directly to the notebook, keeping your search, filter and list
+  position. While writing, Recall below the editor opens a read-only preview
+  so you can return to the same draft.
+
+The single-page layout applies up to 700 CSS pixels wide and on coarse-pointer
+devices up to 960 pixels wide. Larger windows retain the desktop layout.
 
 ## Notebook storage and upgrades
 
@@ -140,7 +154,7 @@ External Markdown image URLs remain external.
 
 While you read or pause during writing, Recall looks for up to three other
 notes with overlapping terms. On wide windows look above Important notes.
-In a narrow window, expand Recall above the editor. The panel stays hidden
+In a narrow desktop window, expand Recall above the editor. The panel stays hidden
 when there is no strong match.
 
 Each suggestion shows shared terms and an excerpt. Click it to read the
@@ -150,6 +164,14 @@ Matching runs locally in memory. It favors titles, tags, summaries and terms
 that appear in fewer notes. It also considers note text and image captions.
 A single shared word is insufficient. Recall does not interpret image pixels,
 generate connections, or modify notes or tags.
+
+### Future exploration history
+
+Consider an optional, local history of the connections a reader chose to
+follow through Recall or future Discovery suggestions. A reader could retrace
+a path across subjects and clear it when finished. Merely displaying a
+suggestion should never count as a visit. Today's back stack is temporary
+and does not write a history to the notebook.
 
 ## Build and test
 

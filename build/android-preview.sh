@@ -26,12 +26,16 @@ trap 'rm -rf -- "$project"' EXIT
 cp -R "$template/." "$project/"
 chmod -R u+w "$project"
 main="$project/app/src/main"
+cp build/android/ThothActivity.java "$main/java/com/wails/app/"
+rm -f "$main"/res/mipmap-*/ic_launcher*.png
+cp -R build/android/res/. "$main/res/"
+sed -i 's/\.MainActivity"/.ThothActivity"/;s/ic_launcher_round/ic_launcher/' "$main/AndroidManifest.xml"
 
 # Keep com.wails.app as the JNI namespace. Only change the install identity.
-sed -i 's/applicationId = "com.wails.app"/applicationId = "dev.michaelmartinez.thothnotes.preview"/;s/minSdk = 21/minSdk = 24/' "$project/app/build.gradle"
+sed -i 's/applicationId = "com.wails.app"/applicationId = "dev.michaelmartinez.thothnotes.preview.mobile"/;s/minSdk = 21/minSdk = 24/' "$project/app/build.gradle"
 sed -i "s/abiFilters 'arm64-v8a', 'x86_64'/abiFilters 'arm64-v8a'/" "$project/app/build.gradle"
-grep -q 'applicationId = "dev.michaelmartinez.thothnotes.preview"' "$project/app/build.gradle" || fail "unexpected Gradle template"
-sed -i 's/>Wails App</>Thoth Preview</' "$main/res/values/strings.xml"
+grep -q 'applicationId = "dev.michaelmartinez.thothnotes.preview.mobile"' "$project/app/build.gradle" || fail "unexpected Gradle template"
+sed -i 's/>Wails App</>Thoth Mobile</' "$main/res/values/strings.xml"
 # Only keep the network permissions required by WebView and the connectivity listener.
 sed -i '/<uses-permission/{ /android.permission.INTERNET"/b; /android.permission.ACCESS_NETWORK_STATE"/b; d; }
     /<queries>/,/<\/queries>/d
@@ -54,5 +58,5 @@ wails3 android overlay:gen -out "$project/overlay.json" -config build/config.yml
 (cd "$project" && sh gradlew --no-daemon :app:assembleDebug)
 apk="$project/app/build/outputs/apk/debug/app-debug.apk"
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-cp "$apk" bin/Thoth-Preview-arm64.apk
-echo "Built bin/Thoth-Preview-arm64.apk"
+cp "$apk" bin/Thoth-Mobile-arm64.apk
+echo "Built bin/Thoth-Mobile-arm64.apk"
