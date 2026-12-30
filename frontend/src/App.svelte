@@ -154,7 +154,6 @@
             <div class="welcome">
                 <h1>{notes.length ? 'Open a note' : 'Start your notebook'}</h1>
                 <p>Search titles, tags, summaries and Markdown with <kbd>Ctrl K</kbd>.</p>
-                <p>Try combining terms from different fields, like <strong>IPv4 reassembly</strong>.</p>
                 <button class="primary" onclick={() => navigate(undefined, true)}>Write a note</button>
             </div>
         {:else if busy}
