@@ -176,6 +176,44 @@ a path across subjects and clear it when finished. Merely displaying a
 suggestion should never count as a visit. Today's back stack is temporary
 and does not write a history to the notebook.
 
+## Local passage index (Phase 4A)
+
+Keep writing ordinary Markdown. Thoth keeps one note in the editor and stores
+derived passages in the same notebook's SQLite database. This takes additional
+disk space. Nothing leaves the device. No model, Ollama installation or
+configuration is required. Search and Recall still use their existing logic.
+
+On first open, Thoth queues existing notes. Saves queue changes to the title,
+summary or body in the note transaction. The background worker parses one note
+at a time, outside the database lock. It keeps heading context, paragraphs,
+lists, code and image captions. Long blocks split at up to 800 Unicode code
+points, preferring whitespace. This limit is independent of future model token
+limits. The original Markdown, tags and images stay intact.
+
+The `indexing_jobs` table holds one row per note. Version zero means pending.
+A completed row identifies the passage format, including notes with no text.
+Failed writes retry with backoff. Unfinished work resumes on next open.
+Replacing or deleting a note invalidates pending results and removes old
+passages. The worker commits a complete set of `note_chunks` only if the
+original job is still current. A hash of heading and passage text identifies
+unchanged content for future reuse.
+
+For a local smoke test, save one note with `# TCP` and `# UDP` sections, each
+with a paragraph. Inspect a test notebook with SQLite in read-only mode.
+
+```sql
+SELECT n.title, j.indexed_version, c.ordinal, c.heading, c.body
+FROM notes n JOIN indexing_jobs j ON j.note_id = n.id
+LEFT JOIN note_chunks c ON c.note_id = n.id
+ORDER BY n.id, c.ordinal;
+```
+
+The sections should have separate rows with the same note ID once indexed.
+Edit one section and check that the old passage disappears. Delete the test
+note and verify its rows disappear. The synthetic examples in
+`backend/knowledge/testdata/notebook.json` are fixtures for later retrieval
+tests. They are never imported into a user's notebook.
+
 ## Build and test
 
 | Command | Purpose |

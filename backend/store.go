@@ -12,6 +12,7 @@ import (
 
 type Store struct {
 	db       *gorm.DB
+	index    *indexWorker
 	path     string
 	legacy   string
 	imagesMu sync.Mutex
@@ -37,7 +38,12 @@ func (s *Store) open() error {
 	if err != nil {
 		return err
 	}
+	pool, err := db.DB()
+	if err != nil {
+		return err
+	}
 	s.db = db
+	s.index = startIndex(pool)
 	return nil
 }
 
@@ -60,7 +66,10 @@ func openDatabase(path string) (*gorm.DB, error) {
 		if err := initializeNotebook(tx); err != nil {
 			return err
 		}
-		return initializeAssets(tx)
+		if err := initializeAssets(tx); err != nil {
+			return err
+		}
+		return initializeIndex(tx)
 	}); err != nil {
 		pool.Close()
 		return nil, err
@@ -95,9 +104,13 @@ func initializeNotebook(db *gorm.DB) error {
 }
 
 func (s *Store) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.db == nil {
 		return nil
 	}
+	s.index.cancel()
+	<-s.index.done
 	pool, err := s.db.DB()
 	if err != nil {
 		return err

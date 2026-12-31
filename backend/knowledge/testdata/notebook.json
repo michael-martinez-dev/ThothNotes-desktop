@@ -1,0 +1,26 @@
+{
+  "notes": {
+    "Satellite telemetry": "A ground station uses gaps in frame sequence numbers to flag missing telemetry. Late frames may fill a gap.",
+    "IPv4 fragmentation": "Fragment offsets mark byte ranges. The receiver detects holes and needs every range to reassemble a datagram.",
+    "Antenna pointing": "The ground station tracks a satellite by adjusting the antenna's azimuth and elevation.",
+    "Erasure coding": "A linear erasure code can recover lost data from surviving coded symbols when their coefficient rows span the source space.",
+    "Linear independence": "If no row can be written as a combination of the others, the rows are independent. A full set of independent equations can uniquely determine the unknowns.",
+    "Sensor calibration": "Two sensors measure different combinations of two unknowns. Can we uniquely solve for both inputs from those readings?",
+    "Determinants": "A square coefficient matrix with nonzero determinant is invertible and the linear system has a unique solution.",
+    "Network routing": "Model routers as vertices and links as weighted edges. Find the lowest cost path to each destination.",
+    "Graph theory": "Dijkstra's algorithm finds shortest paths from a source in a graph with nonnegative edge weights.",
+    "TCP streams": "One read can contain only part of a message or several messages. Applications receive an ordered byte stream.",
+    "Message framing": "A length prefix lets a parser identify message boundaries in a stream of bytes.",
+    "Network switch": "A switch learns which ports lead to source MAC addresses and uses a forwarding table to deliver frames.",
+    "Guitar chords": "To switch from G to D smoothly, practice the change slowly with a metronome."
+  },
+  "pairs": [
+    {"source":"Satellite telemetry", "target":"IPv4 fragmentation", "relation":"mechanism"},
+    {"source":"Satellite telemetry", "target":"Antenna pointing", "relation":"domain-only"},
+    {"source":"Erasure coding", "target":"Linear independence", "relation":"foundation"},
+    {"source":"Sensor calibration", "target":"Determinants", "relation":"application"},
+    {"source":"Network routing", "target":"Graph theory", "relation":"application"},
+    {"source":"TCP streams", "target":"Message framing", "relation":"dependency"},
+    {"source":"Network switch", "target":"Guitar chords", "relation":"unrelated"}
+  ]
+}

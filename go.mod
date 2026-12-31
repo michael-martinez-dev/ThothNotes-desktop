@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/wailsapp/wails/v3 v3.2.0
+	github.com/yuin/goldmark v1.7.17
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.2
 )
