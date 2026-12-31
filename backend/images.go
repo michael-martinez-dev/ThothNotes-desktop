@@ -177,6 +177,7 @@ func (s *Store) writeNote(note *Note, save func(*gorm.DB) error) error {
 	})
 	if err == nil {
 		s.staged = nil
+		s.index.notify()
 	} else {
 		for _, path := range created {
 			_ = root.Remove(path)
