@@ -1,4 +1,4 @@
-.PHONY: dev run build test prod clean
+.PHONY: dev run build test prod clean apk
 
 dev:
 	wails3 dev
@@ -11,6 +11,9 @@ run: build
 
 test:
 	wails3 task test
+
+apk:
+	wails3 task android:apk
 
 prod:
 	wails3 package
