@@ -34,6 +34,7 @@
     let confirmation: HTMLDialogElement;
     let pending = $state<{message: string, action: string, run: () => void}>();
     let dark = $state(true);
+    const themeAction = $derived(dark ? 'Switch to light mode' : 'Switch to dark mode');
     try {
         dark = localStorage.getItem('thoth.theme') !== 'light';
     } catch { /* Keep the default if storage is unavailable. */ }
@@ -215,7 +216,9 @@
 {:else if !phone.current || !draft}
 <header class={{phone: phone.current}}>
     <button class="brand" onclick={() => navigate()}>Thoth <span>Notes</span></button>
-    <button class="quiet" onclick={() => dark = !dark}>{dark ? 'Light' : 'Dark'} mode</button>
+    <button class="theme-toggle" aria-label={themeAction} title={themeAction} onclick={() => dark = !dark}>
+        <Icon name={dark ? 'sun' : 'moon'} />
+    </button>
 </header>
 {/if}
 {#if error}

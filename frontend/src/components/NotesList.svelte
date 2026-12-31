@@ -49,11 +49,11 @@
         <button aria-pressed={!pinnedOnly} onclick={() => pinnedOnly = false}>
             <Icon name="notes"/>Notes
         </button>
-        <button aria-pressed={pinnedOnly} onclick={() => pinnedOnly = true}>
-            <Icon name="star" filled={pinnedOnly}/>Important
-        </button>
         <button class="primary" aria-label="New note" disabled={!loaded || busy} onclick={create}>
             <Icon name="plus" size={28}/>
+        </button>
+        <button aria-pressed={pinnedOnly} onclick={() => pinnedOnly = true}>
+            <Icon name="star" filled={pinnedOnly}/>Important
         </button>
     </div>
 {/if}

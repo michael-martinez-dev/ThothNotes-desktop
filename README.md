@@ -61,6 +61,9 @@ If only Windows sees the phone, run `explorer.exe bin` in WSL and use Windows
 ADB from that folder. You can also copy the APK to the phone and open it there.
 Keep using the same debug signing key for updates. An APK built on another
 machine may use a different key and fail to install over an existing preview.
+For a separate install, run `THOTH_SIDE_BY_SIDE=1 wails3 task android:apk`.
+This produces `bin/Thoth-Mobile-Test-arm64.apk` with the label **Thoth Mobile Test**
+and its own empty notebook. Keep the original app installed to retain its data.
 
 Thoth Mobile can coexist with the earlier Thoth Preview build. The two
 notebooks are independent.

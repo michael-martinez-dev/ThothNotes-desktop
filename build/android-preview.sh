@@ -36,6 +36,11 @@ sed -i 's/applicationId = "com.wails.app"/applicationId = "dev.michaelmartinez.t
 sed -i "s/abiFilters 'arm64-v8a', 'x86_64'/abiFilters 'arm64-v8a'/" "$project/app/build.gradle"
 grep -q 'applicationId = "dev.michaelmartinez.thothnotes.preview.mobile"' "$project/app/build.gradle" || fail "unexpected Gradle template"
 sed -i 's/>Wails App</>Thoth Mobile</' "$main/res/values/strings.xml"
+# An independently signed test APK can coexist with an installed preview.
+if [[ "${THOTH_SIDE_BY_SIDE:-0}" == 1 ]]; then
+    sed -i '/applicationId = /a\        applicationIdSuffix = ".test"' "$project/app/build.gradle"
+    sed -i 's/>Thoth Mobile</>Thoth Mobile Test</' "$main/res/values/strings.xml"
+fi
 # Only keep the network permissions required by WebView and the connectivity listener.
 sed -i '/<uses-permission/{ /android.permission.INTERNET"/b; /android.permission.ACCESS_NETWORK_STATE"/b; d; }
     /<queries>/,/<\/queries>/d
@@ -58,5 +63,7 @@ wails3 android overlay:gen -out "$project/overlay.json" -config build/config.yml
 (cd "$project" && sh gradlew --no-daemon :app:assembleDebug)
 apk="$project/app/build/outputs/apk/debug/app-debug.apk"
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-cp "$apk" bin/Thoth-Mobile-arm64.apk
-echo "Built bin/Thoth-Mobile-arm64.apk"
+output=bin/Thoth-Mobile-arm64.apk
+if [[ "${THOTH_SIDE_BY_SIDE:-0}" == 1 ]]; then output=bin/Thoth-Mobile-Test-arm64.apk; fi
+cp "$apk" "$output"
+echo "Built $output"
