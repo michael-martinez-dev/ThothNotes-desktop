@@ -1,4 +1,4 @@
-.PHONY: dev run build test prod clean apk
+.PHONY: dev run build test prod clean apk apk-install
 
 dev:
 	wails3 dev
@@ -14,6 +14,9 @@ test:
 
 apk:
 	wails3 task android:apk
+
+apk-install: apk
+	adb install -r ./bin/Thoth-Mobile-arm64.apk
 
 prod:
 	wails3 package
