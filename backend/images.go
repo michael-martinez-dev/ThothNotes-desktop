@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -55,7 +56,7 @@ type pendingImage struct {
 
 func digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
-// A single desktop editor owns the pending images. They are never written
+// A single editor owns the pending images. They are never written
 // into note content and stay available for preview and failed-save retries.
 func (h *NotesHandler) StageImage(name, encoded string) (string, error) {
 	if len(encoded) > base64.StdEncoding.EncodedLen(maxImageBytes) {
@@ -217,10 +218,28 @@ func writeImage(root *os.Root, path string, data []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := root.Link(tmp, path); err != nil {
+	// Android app storage can reject hard links even in our own directory.
+	// The notebook write transaction serializes publishers. Move the synced
+	// file into place there, keeping the desktop's no-replace link elsewhere.
+	if runtime.GOOS == "android" {
+		err = publishByRename(root, tmp, path)
+	} else {
+		err = root.Link(tmp, path)
+	}
+	if err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+func publishByRename(root *os.Root, tmp, path string) error {
+	// Never knowingly replace a file or symlink that appeared during staging.
+	if _, err := root.Lstat(path); err == nil {
+		return os.ErrExist
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return root.Rename(tmp, path)
 }
 
 func readImage(root *os.Root, path string) ([]byte, error) {

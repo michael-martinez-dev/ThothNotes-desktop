@@ -66,3 +66,9 @@ tasks:
     cmds:
       - wails3 generate webview2bootstrapper -dir .
       - makensis -DARG_WAILS_{{ARCH | upper}}_BINARY="{{.ROOT_DIR}}/{{.BINARY}}" project.nsi
+
+  android:apk:
+    desc: Build the ARM64 Android preview APK on Linux or WSL2
+    cmds:
+      - task: install
+      - bash build/android-preview.sh

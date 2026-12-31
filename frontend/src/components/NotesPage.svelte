@@ -1,8 +1,9 @@
 <script lang="ts">
+    import type { Snippet } from 'svelte';
     import Markdown from './Markdown.svelte';
     import type { Note } from '../../bindings/ThothNotes/backend';
 
-    let { note, busy, edit }: { note: Note, busy: boolean, edit?: () => void } = $props();
+    let { note, busy, edit, children }: { note: Note, busy: boolean, edit?: () => void, children?: Snippet } = $props();
     let tags = $derived([...new Set(note.tags?.map(tag => tag.name.trim()).filter(Boolean))]);
 
     function formatDate(value: string) {
@@ -24,5 +25,6 @@
         <div class="tags">{#each tags as name}<span>{name}</span>{/each}</div>
     {/if}
     {#if note.summary}<p class="summary">{note.summary}</p>{/if}
+    {@render children?.()}
     <Markdown content={note.content} />
 </article>

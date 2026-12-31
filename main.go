@@ -24,6 +24,7 @@ func main() {
 
 	app := application.New(application.Options{
 		Name: "Thoth Notes",
+		Icon: appIcon,
 		Services: []application.Service{
 			application.NewService(handler),
 		},
