@@ -10,4 +10,6 @@ trap 'rm -rf -- "$tmp"' EXIT
     echo '</svg>'
 } > "$tmp/icon.svg"
 inkscape "$tmp/icon.svg" --export-filename=appicon.png
+mkdir -p linux
+inkscape "$tmp/icon.svg" --export-width=96 --export-filename=linux/icon.png
 convert appicon.png -define icon:auto-resize=256,48,32,24,16 windows/icon.ico
