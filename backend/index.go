@@ -13,7 +13,7 @@ import (
 
 // A job stays in the table as a completion marker, even for an empty note.
 // Bump this when the passage format changes to reindex older notebooks.
-const indexVersion = 1
+const indexVersion = 2
 
 // SQLite runs these triggers in the same transaction as the note, including
 // writes from older app versions. Each edit gets a fresh generation (job id).
@@ -36,6 +36,17 @@ func initializeIndex(tx *gorm.DB) error {
             content_hash TEXT NOT NULL,
             PRIMARY KEY (note_id, ordinal)
         );
+
+        CREATE TABLE IF NOT EXISTS semantic_passages (
+            note_id INTEGER NOT NULL, job_id INTEGER NOT NULL, hash TEXT NOT NULL,
+            heading TEXT NOT NULL, body TEXT NOT NULL, vector BLOB,
+            PRIMARY KEY(note_id, hash)
+        );
+        CREATE INDEX IF NOT EXISTS semantic_pending ON semantic_passages(hash) WHERE vector IS NULL;
+        CREATE TRIGGER IF NOT EXISTS thoth_semantic_delete AFTER DELETE ON notes
+        BEGIN
+            DELETE FROM semantic_passages WHERE note_id = OLD.id;
+        END;
 
         CREATE TRIGGER IF NOT EXISTS thoth_index_create AFTER INSERT ON notes
         BEGIN
@@ -146,6 +157,7 @@ func nextJob(ctx context.Context, db *sql.DB) (indexJob, error) {
 }
 
 func (j indexJob) publish(ctx context.Context, db *sql.DB, chunks []knowledge.Chunk) error {
+	passages := semanticPassages(chunks)
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -173,6 +185,9 @@ func (j indexJob) publish(ctx context.Context, db *sql.DB, chunks []knowledge.Ch
 		if _, err := stmt.ExecContext(ctx, j.noteID, i, c.Heading, c.Body, c.Hash); err != nil {
 			return err
 		}
+	}
+	if err := j.syncPassages(ctx, tx, passages); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
