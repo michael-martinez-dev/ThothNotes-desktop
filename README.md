@@ -32,6 +32,15 @@ builds the frontend and starts Vite on loopback port 9245. The Linux task
 selects GTK 3 automatically. Remove the old Wails 2 command and host override
 from any local scripts. Set `WAILS_VITE_PORT` to use another port.
 
+The first frontend build also downloads about 23 MB of pinned MiniLM and
+tokenizer files from Hugging Face. The build checks SHA-256 digests and caches
+the files in `frontend/public/semantic/`. To build without contacting Hugging
+Face, set `THOTH_MODEL_DIR` to a directory containing verified copies of
+`model.onnx`, `tokenizer.json` and `tokenizer_config.json` from that cache.
+See `frontend/scripts/semantic-assets.mjs` for the upstream filenames and
+revision. The model and ONNX Runtime WebAssembly add about 38 MB of assets
+before compression. Installed apps use only the bundled files.
+
 ## Android phone preview
 
 This experimental build runs the same frontend and Go services on an ARM64
@@ -148,7 +157,7 @@ External Markdown image URLs remain external.
 - Press **Ctrl+N** to create a note, **Ctrl+S** to save and **Ctrl+K** to search. Command works on macOS.
 - Enter comma-separated tags. Switch between **Write** and **Preview** without saving.
 - Start each checklist item on its own line. Both `- [x]` and `-[x]` work.
-- Search is local, case-insensitive and updates as you type. All words must match,
+- **Keyword** search is local, case-insensitive and updates as you type. All words must match,
   but they can occur in different fields. Title matches rank above tags, summaries
   and note bodies. Clear the search with Escape. **Important** filters the results.
 - Save before closing the window. The discard prompt covers navigation inside the app.
@@ -180,15 +189,15 @@ and does not write a history to the notebook.
 
 Keep writing ordinary Markdown. Thoth keeps one note in the editor and stores
 derived passages in the same notebook's SQLite database. This takes additional
-disk space. Nothing leaves the device. No model, Ollama installation or
-configuration is required. Search and Recall still use their existing logic.
+disk space. Nothing leaves the device. The Go passage index runs independently
+of the semantic model. Keyword search and Recall keep their existing logic.
 
 On first open, Thoth queues existing notes. Saves queue changes to the title,
 summary or body in the note transaction. The background worker parses one note
 at a time, outside the database lock. It keeps heading context, paragraphs,
 lists, code and image captions. Long blocks split at up to 800 Unicode code
-points, preferring whitespace. This limit is independent of future model token
-limits. The original Markdown, tags and images stay intact.
+points, preferring whitespace. This limit is independent of the encoder’s token
+limit. The original Markdown, tags and images stay intact.
 
 The `indexing_jobs` table holds one row per note. Version zero means pending.
 A completed row identifies the passage format, including notes with no text.
@@ -196,7 +205,7 @@ Failed writes retry with backoff. Unfinished work resumes on next open.
 Replacing or deleting a note invalidates pending results and removes old
 passages. The worker commits a complete set of `note_chunks` only if the
 original job is still current. A hash of heading and passage text identifies
-unchanged content for future reuse.
+unchanged content.
 
 For a local smoke test, save one note with `# TCP` and `# UDP` sections, each
 with a paragraph. Inspect a test notebook with SQLite in read-only mode.
@@ -211,8 +220,42 @@ ORDER BY n.id, c.ordinal;
 The sections should have separate rows with the same note ID once indexed.
 Edit one section and check that the old passage disappears. Delete the test
 note and verify its rows disappear. The synthetic examples in
-`backend/knowledge/testdata/notebook.json` are fixtures for later retrieval
-tests. They are never imported into a user's notebook.
+`backend/knowledge/testdata/notebook.json` are retrieval test fixtures. They are never imported into a user's notebook.
+
+## Semantic search (Phase 4B)
+
+Choose **Semantic** below the search box on desktop or mobile. The first time,
+leave it selected while Thoth indexes the notebook. Results can be incomplete
+until indexing finishes. Try “shortest route between network nodes” against a
+note about Dijkstra’s algorithm. The list shows the best matching passage per
+note. Open a result to read the original. **Important** limits both search modes.
+The selection is remembered on this device. Switching back to **Keyword** stops
+the worker. If the WebView cannot run the model, choose **Retry** or **Keyword**.
+
+Thoth uses the quantized English all-MiniLM-L6-v2 encoder with ONNX Runtime
+in a single-threaded Web Worker. No Ollama server, account or API key is needed.
+Thoth embeds passages and longer individual sentences with their Markdown
+heading path. The model reads up to 256 tokens per input. It cannot interpret
+image pixels. The Go backend stores normalized 384-element float32 vectors
+(1,536 bytes each) in `semantic_passages` in the notebook database. A missing
+vector is pending work. Unchanged text and heading pairs retain their vectors
+across edits and restarts. Changing the encoder or preprocessing requires
+bumping both `semanticModel` and `indexVersion`.
+
+Search compares a query against current passages using exact cosine similarity.
+It returns at most ten notes with scores of at least 0.33. The cutoff is provisional.
+Scores measure similarity. Related ideas can still be missed. Query vectors
+are temporary. No tags, links or explanations are generated.
+
+Run `npm --prefix frontend run evaluate` to check the encoder and print ranks
+and scores on the synthetic notebook. This compares full example texts in
+isolation. In-app rankings can differ because the app also scores sentences
+and heading context. Check progress on a test notebook with SQLite.
+
+```sql
+SELECT count(*) AS passages, count(vector) AS embedded
+FROM semantic_passages p JOIN indexing_jobs j ON p.job_id = j.id;
+```
 
 ## Build and test
 

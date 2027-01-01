@@ -6,13 +6,19 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "assets": "node scripts/semantic-assets.mjs",
+    "prebuild": "npm run assets",
+    "predev": "npm run assets",
+    "evaluate": "npm run assets && node scripts/evaluate.mjs"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.3.0",
     "@ts-stack/markdown": "1.4.0",
     "@wailsio/runtime": "3.2.0",
     "dompurify": "^3.5.2",
-    "highlight.js": "^11.11.1"
+    "highlight.js": "^11.11.1",
+    "onnxruntime-web": "1.31.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.0.0",

@@ -8,3 +8,4 @@
 /build/windows/nsis/tmp/
 /build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 /frontend/.bindings-tmp-*/
+/frontend/public/semantic/
