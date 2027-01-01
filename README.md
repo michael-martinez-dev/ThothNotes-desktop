@@ -257,6 +257,42 @@ SELECT count(*) AS passages, count(vector) AS embedded
 FROM semantic_passages p JOIN indexing_jobs j ON p.job_id = j.id;
 ```
 
+## Local concepts (Phase 4C)
+
+This optional experiment uses a separate Ollama installation. Keyword,
+Semantic and Recall still work without it. To try the default model, install
+Ollama and run `ollama pull qwen3:4b`. Start `ollama serve` if the service
+is not already running. Check `ollama list` for the exact local model tag.
+
+Open a saved note and expand **Concepts**. Start with **Analyze this note**.
+**Analyze all notes** includes every saved note, including future saves and
+imports during this session. **Stop** cancels the active request. Restarting
+the app leaves extraction off. To resume, enable it again. The inspector
+shows suggestions, source quotes and whether MiniLM embedded each suggestion.
+An exact quote proves where the text came from. Check the model's interpretation
+yourself. Nothing changes your Markdown, tags, Recall or search ranking.
+
+The app sends one saved passage and its heading at a time to the local
+Ollama service at `http://127.0.0.1:11434`. Use a trusted, local-only server.
+The adapter rejects redirects and cloud tags and checks for an installed
+GGUF model. There is no remote API option or automatic download. On Android,
+Ollama must run on the phone itself. A Windows service may be unreachable
+from a WSL app if they have separate loopback interfaces.
+
+Thoth requests up to two concepts per passage with structured output, thinking
+disabled and a 384-token generation cap. Each concept needs a name, a short
+abstraction and verbatim evidence of at least three words. The index caches
+completed passages (including empty results) by note, heading/text hash,
+model tag, weights digest and prompt revision. Editing a passage invalidates
+its suggestions. Completed suggestions persist after Stop. MiniLM embeds
+the name and abstraction separately from the original passage. Automated
+Discovery links are reserved for a later phase.
+
+For the opt-in integration test, run
+`THOTH_TEST_OLLAMA=qwen3:4b go test -count=1 -v ./backend/knowledge -run TestLocalOllama`.
+It uses a fixed synthetic telemetry passage. Other tests use a local test
+server or an in-memory extractor.
+
 ## Build and test
 
 | Command | Purpose |

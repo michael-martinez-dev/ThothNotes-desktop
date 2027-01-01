@@ -2,6 +2,7 @@
     import Icon from './Icon.svelte';
     import type { Note, SemanticMatch } from '../../bindings/ThothNotes/backend';
     import { searchNotes } from '../utils/notebook';
+    import { analyze, extraction, stop } from '../semantic/concepts.svelte';
     import { semanticClient } from '../semantic/client';
 
     let { notes, important, selectedID, busy, editing, open, remove,
@@ -19,6 +20,20 @@
     let searching = $state(false);
     let failed = $state(false);
     let retry = $state(0);
+    $effect(() => {
+        const scope = extraction.scope;
+        const active = client;
+        if (!active || !scope) return;
+        if (scope.id && !notes.some(n => n.id === scope.id)) {
+            stop();
+            return;
+        }
+        // Restart against the saved revision even when the note count is unchanged.
+        void notes;
+        const job = new AbortController();
+        void analyze(active, scope, job.signal);
+        return () => job.abort();
+    });
     const byID = $derived(new Map(notes.map(note => [note.id, note])));
     const useMatches = $derived(semantic && !!query.trim());
     const results: {note: Note, heading?: string, snippet: string}[] = $derived(useMatches ? matches.flatMap(match => {
@@ -27,18 +42,21 @@
         return [{note, snippet: match.snippet, heading: match.heading}];
     }) : searchNotes(pinnedOnly ? important : notes, query));
 
+    const needsEncoder = $derived(loaded && (semantic || !!extraction.scope));
     try { semantic = localStorage.getItem('thoth.search') === 'semantic'; } catch { /* session only */ }
     $effect(() => {
         try { localStorage.setItem('thoth.search', semantic ? 'semantic' : 'keyword'); } catch { /* session only */ }
+    });
+    $effect(() => {
         void retry;
         failed = false;
-        const active = semantic && loaded ? semanticClient() : undefined;
+        const active = needsEncoder ? semanticClient() : undefined;
         client = active;
         return () => active?.close();
     });
 
     $effect(() => {
-        const active = client;
+        const active = semantic ? client : undefined;
         const job = new AbortController();
         processed = 0;
         indexing = !!active && notes.length > 0;
@@ -53,7 +71,7 @@
     });
 
     $effect(() => {
-        const active = client;
+        const active = semantic ? client : undefined;
         const text = query.trim();
         const onlyImportant = pinnedOnly;
         // Refresh partial results once the current notebook revision is indexed.
@@ -92,6 +110,11 @@
     <div class="feedback" role="status">Indexing on this device…{processed ? ' ' + processed + ' passages' : ''}</div>
 {:else if semantic && searching}
     <div class="feedback" role="status">Searching by meaning…</div>
+{/if}
+{#if extraction.scope}
+    <div class="feedback">{extraction.message} <button class="quiet" onclick={stop}>Stop</button></div>
+{:else if extraction.error}
+    <div class="feedback">Concepts paused. Open Concepts to retry. <button onclick={stop}>Dismiss</button></div>
 {/if}
 <div class="filters">
     {#if compact}

@@ -19,7 +19,7 @@ const indexVersion = 2
 // writes from older app versions. Each edit gets a fresh generation (job id).
 // Tags and the important flag live on the note and are not copied into passages.
 func initializeIndex(tx *gorm.DB) error {
-	return tx.Exec(`
+	return tx.Exec(conceptSchema + `
         CREATE TABLE IF NOT EXISTS indexing_jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             note_id INTEGER NOT NULL UNIQUE,
@@ -185,6 +185,11 @@ func (j indexJob) publish(ctx context.Context, db *sql.DB, chunks []knowledge.Ch
 		if _, err := stmt.ExecContext(ctx, j.noteID, i, c.Heading, c.Body, c.Hash); err != nil {
 			return err
 		}
+	}
+	// Keep only concepts still backed by an unchanged passage.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM concept_runs WHERE note_id=? AND source_hash NOT IN
+        (SELECT content_hash FROM note_chunks WHERE note_id=?)`, j.noteID, j.noteID); err != nil {
+		return err
 	}
 	if err := j.syncPassages(ctx, tx, passages); err != nil {
 		return err

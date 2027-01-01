@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
+    import Concepts from './Concepts.svelte';
     import Markdown from './Markdown.svelte';
     import type { Note } from '../../bindings/ThothNotes/backend';
 
@@ -26,5 +27,6 @@
     {/if}
     {#if note.summary}<p class="summary">{note.summary}</p>{/if}
     {@render children?.()}
+    {#key note.id}<Concepts {note} />{/key}
     <Markdown content={note.content} />
 </article>

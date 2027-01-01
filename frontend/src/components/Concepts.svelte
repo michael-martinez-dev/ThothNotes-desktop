@@ -1,0 +1,82 @@
+<script lang="ts">
+    import { NotesHandler, type ConceptView, type Note } from '../../bindings/ThothNotes/backend';
+    import { extraction, stop } from '../semantic/concepts.svelte';
+
+    let { note }: { note: Note } = $props();
+    let open = $state(false);
+    let suggestions = $state.raw<ConceptView[]>([]);
+    let loadError = $state(false);
+
+    $effect(() => {
+        if (!open) return;
+        const current = note;
+        void extraction.revision;
+        let stale = false;
+        loadError = false;
+        NotesHandler.NoteConcepts(current.id).then(items => {
+            if (!stale) suggestions = items ?? [];
+        }).catch(() => { if (!stale) loadError = true; });
+        return () => { stale = true; };
+    });
+
+    function enable(id: number) {
+        extraction.scope = {id, model: extraction.model.trim()};
+    }
+</script>
+
+<section aria-label="Concepts">
+    <button class="toggle" aria-expanded={open} onclick={() => open = !open}>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="m7 7 10 5-10 5M5 8v8"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="12" r="3"/><circle cx="5" cy="19" r="3"/>
+        </svg>
+        Concepts
+        <span>{open ? '−' : '+'}</span>
+    </button>
+    {#if open}
+        <div class="content">
+            {#if extraction.scope}
+                <strong>{extraction.scope.id === 0 ? 'Whole notebook' : extraction.scope.id === note.id ? 'This note' : 'Another note'} · {extraction.scope.model}</strong>
+                <p role="status">{extraction.message}</p>
+                <button class="quiet" onclick={stop}>Stop analysis</button>
+            {:else}
+                <p>Send saved passages to Ollama on this device, including changes and imports until you stop or quit. Choose one note or the entire notebook.</p>
+                <label>Local model <input bind:value={extraction.model} placeholder="qwen3:4b" spellcheck={false} /></label>
+                <div class="options">
+                    <button class="primary" disabled={!extraction.model.trim()} onclick={() => enable(note.id)}>Analyze this note</button>
+                    <button class="quiet" disabled={!extraction.model.trim()} onclick={() => enable(0)}>Analyze all notes</button>
+                </div>
+            {/if}
+            {#if extraction.error}<p role="alert">{extraction.error}</p>{/if}
+            {#if loadError}<p role="alert">Could not load saved concepts.</p>
+            {:else if suggestions.length}
+                <p>Model suggestions · Check the quoted evidence.</p>
+                {#each suggestions as item}
+                    <div class="concept">
+                        <strong>{item.name}</strong>
+                        <p>{item.abstraction}</p>
+                        {#if item.heading}<small>{item.heading}</small>{/if}
+                        <blockquote>{item.evidence}</blockquote>
+                        <small>{item.model} · {item.embedded ? 'Embedded' : 'Embedding pending'}</small>
+                    </div>
+                {/each}
+            {:else}
+                <p>No supported concepts saved yet.</p>
+            {/if}
+        </div>
+    {/if}
+</section>
+
+<style>
+    section { margin: .6rem 0 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); overflow-wrap: anywhere; }
+    .toggle { display: flex; align-items: center; gap: .5rem; width: 100%; color: var(--accent); font-size: 1rem; min-height: 44px; }
+    .toggle span { margin-left: auto; font-size: 1.2rem; }
+    .content { padding: 0 1rem 1rem; font-size: .94rem; }
+    p, small, label { color: var(--muted); }
+    p { margin: .5rem 0; }
+    input { max-width: 22rem; }
+    .options { display: flex; flex-wrap: wrap; gap: .55rem; margin: .8rem 0; }
+    .concept { margin-top: .75rem; padding: .9rem; border-radius: .55rem; background: var(--bg); }
+    .concept p { color: var(--ink); }
+    blockquote { margin: .4rem 0; padding-left: .8rem; border-left: 2px solid var(--accent); color: var(--muted); }
+    [role=alert] { color: var(--danger); }
+</style>
