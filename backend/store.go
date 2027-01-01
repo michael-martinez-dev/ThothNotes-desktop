@@ -69,6 +69,9 @@ func openDatabase(path string) (*gorm.DB, error) {
 		if err := initializeAssets(tx); err != nil {
 			return err
 		}
+		if err := initializeIdentities(tx); err != nil {
+			return err
+		}
 		return initializeIndex(tx)
 	}); err != nil {
 		pool.Close()
