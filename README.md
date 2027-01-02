@@ -279,6 +279,59 @@ SELECT count(*) AS passages, count(vector) AS embedded
 FROM semantic_passages p JOIN indexing_jobs j ON p.job_id = j.id;
 ```
 
+## Local concepts (Phase 4C)
+
+This optional experiment uses a separate Ollama installation. Keyword,
+Semantic and Recall still work without it. To try the default model, install
+Ollama and run `ollama pull qwen3:4b`. Start `ollama serve` if the service
+is not already running. Check `ollama list` for the exact local model tag.
+
+On desktop, open **Concepts** from the bottom of the reading pane. The glossary
+fills the app window. Press Escape or close it to return to your reading position.
+On phones and in Recall previews, expand **Concepts** below the note.
+Start with **Analyze this note**.
+**Analyze all notes** includes every saved note, including future saves and
+imports during this session. **Stop analysis** cancels an active request.
+Once up to date, Thoth watches the selected note or notebook for saved
+changes. **Stop watching** turns off those updates. Semantic search and
+opening a result leave that selection alone. To switch, open **Concepts**
+on the new note and choose **Analyze this note**. If the previous job is
+still running, **Stop and analyze this note** switches to the new note
+and keeps completed results. Restarting the app leaves extraction off.
+
+The glossary lists suggestions alphabetically with their source quotes and
+embedding status. It lives outside the note and never changes your Markdown.
+An exact quote proves where the text came from. Check the model's interpretation
+yourself. These suggestions leave tags, Recall and search ranking unchanged.
+
+The app sends one saved passage and its heading at a time to the local
+Ollama service at `http://127.0.0.1:11434`. Use a trusted, local-only server.
+The adapter rejects redirects and cloud tags and checks for an installed
+GGUF model. There is no remote API option or automatic download. On Android,
+Ollama must run on the phone itself. A Windows service may be unreachable
+from a WSL app if they have separate loopback interfaces.
+
+The model list check has a 15-second timeout. Loading the model and generating
+a response can take several minutes on a phone, so Thoth allows up to 20
+minutes per passage. The timer shows elapsed time for the current request.
+You can stop at any time. If a passage times out, retry the note or select
+a smaller installed model. Retrying with the same model reuses completed
+passages and resumes with the unfinished ones.
+
+Thoth requests up to two concepts per passage with structured output, thinking
+disabled and a 384-token generation cap. Each concept needs a name, a short
+abstraction and verbatim evidence of at least three words. The index caches
+completed passages (including empty results) by note, heading/text hash,
+model tag, weights digest and prompt revision. Editing a passage invalidates
+its suggestions. Completed suggestions persist after Stop. MiniLM embeds
+the name and abstraction separately from the original passage. Automated
+Discovery links are reserved for a later phase.
+
+For the opt-in integration test, run
+`THOTH_TEST_OLLAMA=qwen3:4b go test -count=1 -v ./backend/knowledge -run TestLocalOllama`.
+It uses a fixed synthetic telemetry passage. Other tests use a local test
+server or an in-memory extractor.
+
 ## Build and test
 
 | Command | Purpose |

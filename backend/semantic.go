@@ -171,7 +171,11 @@ func (h *NotesHandler) SaveEmbeddings(batch []Embedding) error {
 			binary.LittleEndian.PutUint32(blob[i*4:], math.Float32bits(x))
 		}
 		// A stale batch cannot recreate a removed passage or change an existing vector.
-		if _, err := tx.Exec("UPDATE semantic_passages SET vector=? WHERE hash=? AND vector IS NULL", blob, item.Hash); err != nil {
+		update := "UPDATE semantic_passages SET vector=? WHERE hash=? AND vector IS NULL"
+		if strings.HasPrefix(item.Hash, "concept:") {
+			update = "UPDATE concepts SET vector=? WHERE embedding_key=? AND vector IS NULL"
+		}
+		if _, err := tx.Exec(update, blob, item.Hash); err != nil {
 			return err
 		}
 	}

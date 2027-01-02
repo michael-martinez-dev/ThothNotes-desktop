@@ -8,6 +8,7 @@
     import NotebookTransfer from './components/NotebookTransfer.svelte';
     import NotesList from './components/NotesList.svelte';
     import NotesPage from './components/NotesPage.svelte';
+    import Concepts from './components/Concepts.svelte';
     import NoteForm from './components/NoteForm.svelte';
     import Recall from './components/Recall.svelte';
 
@@ -248,7 +249,7 @@
                 <Recall {notes} {selected} {busy} inline bind:expanded open={note => navigate(note, false, 'follow')} />
             </NotesPage>
         {:else if selected}
-            <NotesPage note={selected} {busy} edit={() => navigate(selected, true)} />
+            <NotesPage note={selected} {busy} inlineGlossary={false} edit={() => navigate(selected, true)} />
         {:else if loaded}
             <div class="welcome">
                 <h1>{notes.length ? 'Open a note' : 'Start your notebook'}</h1>
@@ -272,6 +273,9 @@
             </div>
         {/if}
     {:else}
+    {#if selected && !draft}
+        {#key selected.id}<Concepts note={selected} docked />{/key}
+    {/if}
     <aside>
         <Recall {notes} {selected} {draft} {busy} />
         <h2>Important notes <span>{important.length}</span></h2>

@@ -1,7 +1,7 @@
 import wasmURL from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import EncoderWorker from './encoder.worker?worker&inline';
 import type { ModelAssets } from './model';
-import { NotesHandler } from '../../bindings/ThothNotes/backend';
+import { NotesHandler, type EmbeddingInput } from '../../bindings/ThothNotes/backend';
 
 // Fetch through the WebView's own asset origin. The worker receives buffers,
 // never a file path or a remote model URL.
@@ -58,7 +58,14 @@ export function semanticClient() {
         return task;
     }
 
+    async function saveVectors(inputs: EmbeddingInput[], signal: AbortSignal) {
+        const vectors = await embed(inputs.map(input => input.text));
+        if (signal.aborted) return;
+        await NotesHandler.SaveEmbeddings(inputs.map(({hash}, i) => ({hash, values: vectors[i]})));
+    }
+
     return {
+        saveVectors,
         async index(signal: AbortSignal, progress: (count: number) => void) {
             let count = 0;
             while (!signal.aborted) {
@@ -70,9 +77,7 @@ export function semanticClient() {
                     await new Promise(resolve => setTimeout(resolve, 400));
                     continue;
                 }
-                const vectors = await embed(inputs.map(input => input.text));
-                if (signal.aborted) return;
-                await NotesHandler.SaveEmbeddings(inputs.map(({hash}, i) => ({hash, values: vectors[i]})));
+                await saveVectors(inputs, signal);
                 count += inputs.length;
                 if (!signal.aborted) progress(count);
             }

@@ -18,7 +18,9 @@ type Passage struct {
 }
 
 type Concept struct {
-	Name, Evidence string
+	Name        string `json:"name"`
+	Evidence    string `json:"evidence"`
+	Abstraction string `json:"abstraction"`
 }
 
 type Connection struct {
@@ -26,9 +28,14 @@ type Connection struct {
 	Explanation, Limitation string
 }
 
-// Reasoner may return no concepts or connections for weak evidence.
-// Neither provider is required to save or index notes.
-type Reasoner interface {
+// A successful empty extraction is cacheable. Revisions must identify
+// the model weights and prompt that produced an extraction.
+type Extractor interface {
+	Revision(ctx context.Context) (string, error)
 	ExtractConcepts(ctx context.Context, source Passage) ([]Concept, error)
+}
+
+type Reasoner interface {
+	Extractor
 	Discover(ctx context.Context, source Passage, candidates []Passage) ([]Connection, error)
 }
