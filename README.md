@@ -162,6 +162,28 @@ External Markdown image URLs remain external.
   and note bodies. Clear the search with Escape. **Important** filters the results.
 - Save before closing the window. The discard prompt covers navigation inside the app.
 
+## Transfer a notebook (Phase 4B.1)
+
+With the editor closed, use the archive button next to the theme toggle.
+Choose **Export notebook** and save a new `.thoth` file. On Android use the
+system document picker. Keep the file private. Backups are unencrypted.
+
+On the receiving device select **Choose .thoth file to import**, review the
+counts and conflicting titles, then choose **Import new notes**. Import only
+adds notes. It skips identical local content, including tags and Important.
+If a note with the same UUID has changed, the local version stays untouched.
+Check the other notebook before discarding the archive. These are manual
+snapshots. There is no synchronization, conflict resolution or deletion propagation.
+
+Each v1 ZIP holds a portable `notebook.json` snapshot of the saved notes,
+dates, tags, Important flags and stable UUIDs, plus one copy of each referenced
+image keyed by SHA-256. It excludes the SQLite schema, unrelated files, drafts,
+derived indexes and model settings. Search indexes rebuild locally. Original
+image filenames become content IDs. Export fails if a referenced image is
+missing or damaged. Raw `notes.db` files from the earlier test are unsupported.
+The limits are 32 MiB for the JSON, 512 MiB uncompressed overall, 10,000
+entries and the editor's existing 12 MiB / 24 megapixel limits per image.
+
 ## Recall
 
 While you read or pause during writing, Recall looks for up to three other
