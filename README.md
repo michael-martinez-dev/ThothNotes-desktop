@@ -288,9 +288,16 @@ is not already running. Check `ollama list` for the exact local model tag.
 
 Open a saved note and expand **Concepts**. Start with **Analyze this note**.
 **Analyze all notes** includes every saved note, including future saves and
-imports during this session. **Stop** cancels the active request. Restarting
-the app leaves extraction off. To resume, enable it again. The inspector
-shows suggestions, source quotes and whether MiniLM embedded each suggestion.
+imports during this session. **Stop analysis** cancels an active request.
+Once up to date, Thoth watches the selected note or notebook for saved
+changes. **Stop watching** turns off those updates. Semantic search and
+opening a result leave that selection alone. To switch, open **Concepts**
+on the new note and choose **Analyze this note**. If the previous job is
+still running, **Stop and analyze this note** switches to the new note
+and keeps completed results. Restarting the app leaves extraction off.
+
+The inspector shows suggestions, source quotes and whether MiniLM embedded
+each suggestion.
 An exact quote proves where the text came from. Check the model's interpretation
 yourself. Nothing changes your Markdown, tags, Recall or search ranking.
 

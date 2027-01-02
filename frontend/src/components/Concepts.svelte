@@ -1,11 +1,15 @@
 <script lang="ts">
     import { NotesHandler, type ConceptView, type Note } from '../../bindings/ThothNotes/backend';
     import { extraction, stop } from '../semantic/concepts.svelte';
+    import { conceptPanel } from '../utils/conceptScope';
 
     let { note }: { note: Note } = $props();
     let open = $state(false);
     let suggestions = $state.raw<ConceptView[]>([]);
     let loadError = $state(false);
+    const panel = $derived(conceptPanel(note.id, extraction.scope?.id, extraction.upToDate));
+    const error = $derived(extraction.error?.id === 0 || extraction.error?.id === note.id
+        ? extraction.error.message : '');
 
     $effect(() => {
         if (!open) return;
@@ -20,6 +24,7 @@
     });
 
     function enable(id: number) {
+        stop();
         extraction.scope = {id, model: extraction.model.trim()};
     }
 </script>
@@ -34,20 +39,34 @@
     </button>
     {#if open}
         <div class="details">
-            {#if extraction.scope}
-                <strong>{extraction.scope.id === 0 ? 'Whole notebook' : extraction.scope.id === note.id ? 'This note' : 'Another note'} · {extraction.scope.model}</strong>
+            {#if extraction.scope && (panel === 'running' || panel === 'watching')}
+                <strong>{extraction.scope.id === 0 ? 'Whole notebook' : 'This note'} · {extraction.scope.model}</strong>
                 <p><span role="status">{extraction.message}</span> <span role="timer">{extraction.elapsed}</span></p>
-                {#if extraction.elapsed}<small>Loading the model and analyzing a passage can take several minutes.</small>{/if}
-                <button class="quiet" onclick={stop}>Stop analysis</button>
+                {#if panel === 'watching'}
+                    <small>Watching for saved changes. No analysis is running.</small>
+                    <button class="quiet" onclick={stop}>Stop watching</button>
+                {:else}
+                    {#if extraction.elapsed}<small>Loading the model and analyzing a passage can take several minutes.</small>{/if}
+                    <button class="quiet" onclick={stop}>Stop analysis</button>
+                {/if}
             {:else}
-                <p>Send saved passages to Ollama on this device, including changes and imports until you stop or quit. Choose one note or the entire notebook.</p>
+                {#if panel === 'watching-other'}
+                    <p>Watching <strong>“{extraction.target}”</strong> for edits. Starting here replaces that watch.</p>
+                {:else if panel === 'running-other'}
+                    <p>Analyzing <strong>“{extraction.target}”</strong>. Switching notes stops that job and keeps completed concepts.</p>
+                {/if}
+                <p>Ollama on this device will analyze saved passages and watch for changes until you stop or quit.</p>
                 <label>Local model <input bind:value={extraction.model} placeholder="qwen3:4b" spellcheck={false} /></label>
                 <div class="options">
-                    <button class="primary" disabled={!extraction.model.trim()} onclick={() => enable(note.id)}>Analyze this note</button>
-                    <button class="quiet" disabled={!extraction.model.trim()} onclick={() => enable(0)}>Analyze all notes</button>
+                    <button class="primary" disabled={!extraction.model.trim()} onclick={() => enable(note.id)}>
+                        {panel === 'running-other' ? 'Stop and analyze this note' : 'Analyze this note'}
+                    </button>
+                    {#if panel !== 'running-other'}
+                        <button class="quiet" disabled={!extraction.model.trim()} onclick={() => enable(0)}>Analyze all notes</button>
+                    {/if}
                 </div>
             {/if}
-            {#if extraction.error}<p role="alert">{extraction.error}</p>{/if}
+            {#if error}<p role="alert">{error}</p>{/if}
             {#if loadError}<p role="alert">Could not load saved concepts.</p>
             {:else if suggestions.length}
                 <p>Model suggestions · Check the quoted evidence.</p>
@@ -60,8 +79,8 @@
                         <small>{item.model} · {item.embedded ? 'Embedded' : 'Embedding pending'}</small>
                     </div>
                 {/each}
-            {:else if !extraction.error && (!extraction.scope || extraction.upToDate)}
-                <p>No supported concepts saved yet.</p>
+            {:else if !error && panel !== 'running'}
+                <p>No saved concepts for this note.</p>
             {/if}
         </div>
     {/if}

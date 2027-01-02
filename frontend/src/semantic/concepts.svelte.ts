@@ -6,23 +6,26 @@ import type { semanticClient } from './client';
 type Scope = { id: number, model: string };
 export const extraction = $state({
     scope: undefined as Scope | undefined,
+    target: '',
     model: 'qwen3:4b',
     message: '',
     elapsed: '',
     upToDate: false,
-    error: '',
+    error: undefined as { id: number, message: string } | undefined,
     revision: 0
 });
 
 export function stop() {
     extraction.scope = undefined;
+    extraction.target = '';
     extraction.message = '';
     extraction.elapsed = '';
-    extraction.error = '';
+    extraction.upToDate = false;
+    extraction.error = undefined;
 }
 
 export async function analyze(client: ReturnType<typeof semanticClient>, scope: Scope, signal: AbortSignal) {
-    extraction.error = '';
+    extraction.error = undefined;
     extraction.elapsed = '';
     extraction.upToDate = false;
     let progress = '';
@@ -58,14 +61,17 @@ export async function analyze(client: ReturnType<typeof semanticClient>, scope: 
                 await new Promise(resolve => setTimeout(resolve, 500));
             } else if (result.completed >= result.total && inputs.length < 8) {
                 extraction.upToDate = true;
-                extraction.message = `Up to date · ${result.total} passages checked`;
+                extraction.message = `Up to date · ${result.total} ${result.total === 1 ? 'passage' : 'passages'} checked`;
                 return;
             }
         }
     } catch (error) {
         if (signal.aborted) return;
         extraction.elapsed = '';
-        extraction.error = String(error).replace(/^.*Bound method returned an error: /, '');
+        extraction.error = {
+            id: scope.id,
+            message: String(error).replace(/^.*Bound method returned an error: /, '')
+        };
         extraction.message = '';
         extraction.scope = undefined;
         extraction.revision++;

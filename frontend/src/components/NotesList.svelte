@@ -2,6 +2,7 @@
     import Icon from './Icon.svelte';
     import type { Note, SemanticMatch } from '../../bindings/ThothNotes/backend';
     import { searchNotes } from '../utils/notebook';
+    import { watchedSource } from '../utils/conceptScope';
     import { analyze, extraction, stop } from '../semantic/concepts.svelte';
     import { semanticClient } from '../semantic/client';
 
@@ -20,16 +21,16 @@
     let searching = $state(false);
     let failed = $state(false);
     let retry = $state(0);
+    const source = $derived(watchedSource(notes, extraction.scope?.id));
     $effect(() => {
         const scope = extraction.scope;
         const active = client;
         if (!active || !scope) return;
-        if (scope.id && !notes.some(n => n.id === scope.id)) {
+        if (!source) {
             stop();
             return;
         }
-        // Restart against the saved revision even when the note count is unchanged.
-        void notes;
+        extraction.target = Array.isArray(source) ? 'Whole notebook' : source.title.trim() || 'Untitled';
         const job = new AbortController();
         void analyze(active, scope, job.signal);
         return () => job.abort();
@@ -112,9 +113,19 @@
     <div class="feedback" role="status">Searching by meaning…</div>
 {/if}
 {#if extraction.scope}
-    <div class="feedback">{extraction.message} {extraction.elapsed} <button class="quiet" onclick={stop}>Stop</button></div>
+    <div class="feedback">
+        <strong class="target" title={extraction.target}>Concepts · {extraction.target}</strong>
+        {#if extraction.upToDate}
+            Watching for changes <button class="quiet" onclick={stop}>Stop watching</button>
+        {:else}
+            {extraction.message} {extraction.elapsed} <button class="quiet" onclick={stop}>Stop analysis</button>
+        {/if}
+    </div>
 {:else if extraction.error}
-    <div class="feedback">Concepts paused. Open Concepts to retry. <button onclick={stop}>Dismiss</button></div>
+    <div class="feedback">
+        <strong class="target" title={extraction.target}>Concepts · {extraction.target}</strong>
+        Analysis failed. Open Concepts to retry. <button onclick={stop}>Dismiss</button>
+    </div>
 {/if}
 <div class="filters">
     {#if compact}
@@ -168,6 +179,7 @@
     .modes button { font-size: .86rem; color: var(--muted); padding: .35rem .25rem; }
     .modes button[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
     .feedback { color: var(--muted); font-size: .84rem; }
+    .target { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; color: var(--ink); }
     .result .heading { color: var(--accent); -webkit-line-clamp: 1; line-clamp: 1; }
 
     .tabs { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center;
