@@ -1,9 +1,12 @@
 <script lang="ts">
+    import { tick } from 'svelte';
     import { NotesHandler, type ConceptView, type Note } from '../../bindings/ThothNotes/backend';
     import { extraction, stop } from '../semantic/concepts.svelte';
     import { conceptPanel } from '../utils/conceptScope';
 
     let { note }: { note: Note } = $props();
+    let toggle: HTMLButtonElement;
+    let revealOnLoad = false;
     let open = $state(false);
     let suggestions = $state.raw<ConceptView[]>([]);
     let loadError = $state(false);
@@ -18,10 +21,23 @@
         let stale = false;
         loadError = false;
         NotesHandler.NoteConcepts(current.id).then(items => {
-            if (!stale) suggestions = items ?? [];
-        }).catch(() => { if (!stale) loadError = true; });
+            if (!stale) suggestions = (items ?? []).sort((a, b) => a.name.localeCompare(b.name));
+        }).catch(() => { if (!stale) loadError = true; }).finally(async () => {
+            // Wait for the saved entries to take up space below a long note.
+            // Background analysis must never pull the reader back down.
+            if (stale || !revealOnLoad) return;
+            await tick();
+            if (stale) return;
+            revealOnLoad = false;
+            toggle.scrollIntoView({block: 'start'});
+        });
         return () => { stale = true; };
     });
+
+    function toggleGlossary() {
+        open = !open;
+        revealOnLoad = open;
+    }
 
     function enable(id: number) {
         stop();
@@ -29,13 +45,13 @@
     }
 </script>
 
-<section aria-label="Concepts">
-    <button class="toggle" aria-expanded={open} onclick={() => open = !open}>
+<section class="note-glossary" aria-label="Concepts">
+    <button class="toggle" bind:this={toggle} aria-expanded={open} onclick={toggleGlossary}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <path d="m7 7 10 5-10 5M5 8v8"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="12" r="3"/><circle cx="5" cy="19" r="3"/>
         </svg>
         Concepts
-        <span>{open ? '−' : '+'}</span>
+        <span aria-hidden="true">{open ? '−' : '+'}</span>
     </button>
     {#if open}
         <div class="details">
@@ -70,15 +86,19 @@
             {#if loadError}<p role="alert">Could not load saved concepts.</p>
             {:else if suggestions.length}
                 <p>Model suggestions · Check the quoted evidence.</p>
-                {#each suggestions as item}
-                    <div class="concept">
-                        <strong>{item.name}</strong>
-                        <p>{item.abstraction}</p>
-                        {#if item.heading}<small>{item.heading}</small>{/if}
-                        <blockquote>{item.evidence}</blockquote>
-                        <small>{item.model} · {item.embedded ? 'Embedded' : 'Embedding pending'}</small>
-                    </div>
-                {/each}
+                <dl>
+                    {#each suggestions as item}
+                        <div class="concept">
+                            <dt>{item.name}</dt>
+                            <dd>
+                                <p>{item.abstraction}</p>
+                                {#if item.heading}<small>{item.heading}</small>{/if}
+                                <blockquote>{item.evidence}</blockquote>
+                                <small>{item.model} · {item.embedded ? 'Embedded' : 'Embedding pending'}</small>
+                            </dd>
+                        </div>
+                    {/each}
+                </dl>
             {:else if !error && panel !== 'running'}
                 <p>No saved concepts for this note.</p>
             {/if}
@@ -87,8 +107,9 @@
 </section>
 
 <style>
-    section { margin: .6rem 0 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); overflow-wrap: anywhere; }
-    .toggle { display: flex; align-items: center; gap: .5rem; width: 100%; color: var(--accent); font-size: 1rem; min-height: 44px; }
+    section { margin-block: 1.75rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); }
+    .toggle { display: flex; align-items: center; gap: .5rem; width: 100%; color: var(--accent); font-size: 1rem; min-height: 44px; scroll-margin-top: 1rem; }
+    :global(dialog) .toggle { scroll-margin-top: 5rem; }
     .toggle span { margin-left: auto; font-size: 1.2rem; }
     .details { padding: 0 1rem 1rem; font-size: .94rem; }
     [role=timer] { font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -97,6 +118,8 @@
     input { max-width: 22rem; }
     .options { display: flex; flex-wrap: wrap; gap: .55rem; margin: .8rem 0; }
     small + button { display: block; margin-top: .6rem; }
+    dl, dd { margin: 0; }
+    dt { font-weight: 700; }
     .concept { margin-top: .75rem; padding: .9rem; border-radius: .55rem; background: var(--bg); }
     .concept p { color: var(--ink); }
     blockquote { margin: .4rem 0; padding-left: .8rem; border-left: 2px solid var(--accent); color: var(--muted); }

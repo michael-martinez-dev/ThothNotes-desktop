@@ -286,7 +286,7 @@ Semantic and Recall still work without it. To try the default model, install
 Ollama and run `ollama pull qwen3:4b`. Start `ollama serve` if the service
 is not already running. Check `ollama list` for the exact local model tag.
 
-Open a saved note and expand **Concepts**. Start with **Analyze this note**.
+Expand **Concepts** below the end of a saved note. Start with **Analyze this note**.
 **Analyze all notes** includes every saved note, including future saves and
 imports during this session. **Stop analysis** cancels an active request.
 Once up to date, Thoth watches the selected note or notebook for saved
@@ -296,10 +296,10 @@ on the new note and choose **Analyze this note**. If the previous job is
 still running, **Stop and analyze this note** switches to the new note
 and keeps completed results. Restarting the app leaves extraction off.
 
-The inspector shows suggestions, source quotes and whether MiniLM embedded
-each suggestion.
+The glossary lists suggestions alphabetically with their source quotes and
+embedding status. It lives outside the note and never changes your Markdown.
 An exact quote proves where the text came from. Check the model's interpretation
-yourself. Nothing changes your Markdown, tags, Recall or search ranking.
+yourself. These suggestions leave tags, Recall and search ranking unchanged.
 
 The app sends one saved passage and its heading at a time to the local
 Ollama service at `http://127.0.0.1:11434`. Use a trusted, local-only server.

@@ -106,7 +106,7 @@ dialog::backdrop { background: #0008; }
 dialog p { margin-top: 0; overflow-wrap: anywhere; }
 dialog .actions { justify-content: flex-end; }
 main { padding: clamp(1.35rem, 3vw, 3.75rem); }
-article, form, .welcome { max-width: 49rem; margin: 0 auto; overflow-wrap: anywhere; }
+article, .note-glossary, form, .welcome { max-width: 49rem; margin: 0 auto; overflow-wrap: anywhere; }
 .welcome { margin-top: 13vh; }
 h1, h2, h3 { line-height: 1.25; letter-spacing: -.02em; }
 .actions h1 { margin: 0 auto 0 0; }

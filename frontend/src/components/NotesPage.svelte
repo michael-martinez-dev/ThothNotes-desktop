@@ -27,6 +27,6 @@
     {/if}
     {#if note.summary}<p class="summary">{note.summary}</p>{/if}
     {@render children?.()}
-    {#key note.id}<Concepts {note} />{/key}
     <Markdown content={note.content} />
 </article>
+{#key note.id}<Concepts {note} />{/key}
