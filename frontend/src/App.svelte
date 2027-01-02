@@ -5,6 +5,7 @@
     import Icon from './components/Icon.svelte';
     import { NotesHandler, type Note } from '../bindings/ThothNotes/backend';
     import { draftFor, parseTags, searchableBody, type Draft } from './utils/notebook';
+    import NotebookTransfer from './components/NotebookTransfer.svelte';
     import NotesList from './components/NotesList.svelte';
     import NotesPage from './components/NotesPage.svelte';
     import NoteForm from './components/NoteForm.svelte';
@@ -216,6 +217,7 @@
 {:else if !phone.current || !draft}
 <header class={{phone: phone.current}}>
     <button class="brand" onclick={() => navigate()}>Thoth <span>Notes</span></button>
+    <NotebookTransfer disabled={!loaded || busy || !!draft} reload={load} />
     <button class="theme-toggle" aria-label={themeAction} title={themeAction} onclick={() => dark = !dark}>
         <Icon name={dark ? 'sun' : 'moon'} />
     </button>

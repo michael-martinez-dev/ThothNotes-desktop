@@ -69,7 +69,7 @@ func (h *NotesHandler) StageImage(name, encoded string) (string, error) {
 	return h.stageBytes(name, data)
 }
 
-func (h *NotesHandler) stageBytes(name string, data []byte) (string, error) {
+func checkImage(data []byte) (string, error) {
 	if len(data) > maxImageBytes {
 		return "", errors.New("each image must be at most 12 MiB")
 	}
@@ -82,6 +82,14 @@ func (h *NotesHandler) stageBytes(name string, data []byte) (string, error) {
 	}
 	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
 		return "", errors.New("could not decode the image")
+	}
+	return format, nil
+}
+
+func (h *NotesHandler) stageBytes(name string, data []byte) (string, error) {
+	format, err := checkImage(data)
+	if err != nil {
+		return "", err
 	}
 	hash := digest(data)
 	s := h.store
@@ -266,6 +274,10 @@ func (s *Store) image(hash string) (pendingImage, error) {
 	if ok {
 		return staged, nil
 	}
+	return s.savedImage(hash)
+}
+
+func (s *Store) savedImage(hash string) (pendingImage, error) {
 	if err := s.open(); err != nil {
 		return pendingImage{}, err
 	}

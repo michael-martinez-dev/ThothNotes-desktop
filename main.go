@@ -22,11 +22,18 @@ func main() {
 	defer store.Close()
 	handler := backend.NewNotesHandlers(store)
 
+	transfer := backend.NewNotebookTransfer(store, func() (string, error) {
+		return application.Get().Dialog.OpenFile().AddFilter("Thoth notebook", "*.thoth").PromptForSingleSelection()
+	}, func(name string) (string, error) {
+		return application.Get().Dialog.SaveFile().SetFilename(name).AddFilter("Thoth notebook", "*.thoth").PromptForSingleSelection()
+	})
+	defer transfer.Cancel()
 	app := application.New(application.Options{
 		Name: "Thoth Notes",
 		Icon: appIcon,
 		Services: []application.Service{
 			application.NewService(handler),
+			application.NewService(transfer),
 		},
 		Assets: application.AssetOptions{
 			Handler:    application.AssetFileServerFS(assets),
