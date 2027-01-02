@@ -286,7 +286,10 @@ Semantic and Recall still work without it. To try the default model, install
 Ollama and run `ollama pull qwen3:4b`. Start `ollama serve` if the service
 is not already running. Check `ollama list` for the exact local model tag.
 
-Expand **Concepts** below the end of a saved note. Start with **Analyze this note**.
+On desktop, open **Concepts** from the bottom of the reading pane. The glossary
+fills the app window. Press Escape or close it to return to your reading position.
+On phones and in Recall previews, expand **Concepts** below the note.
+Start with **Analyze this note**.
 **Analyze all notes** includes every saved note, including future saves and
 imports during this session. **Stop analysis** cancels an active request.
 Once up to date, Thoth watches the selected note or notebook for saved

@@ -3,8 +3,10 @@
     import { NotesHandler, type ConceptView, type Note } from '../../bindings/ThothNotes/backend';
     import { extraction, stop } from '../semantic/concepts.svelte';
     import { conceptPanel } from '../utils/conceptScope';
+    import Icon from './Icon.svelte';
 
-    let { note }: { note: Note } = $props();
+    let { note, docked = false }: { note: Note, docked?: boolean } = $props();
+    let glossary = $state<HTMLDialogElement>();
     let toggle: HTMLButtonElement;
     let revealOnLoad = false;
     let open = $state(false);
@@ -35,6 +37,11 @@
     });
 
     function toggleGlossary() {
+        if (docked) {
+            glossary?.showModal();
+            open = true;
+            return;
+        }
         open = !open;
         revealOnLoad = open;
     }
@@ -45,15 +52,29 @@
     }
 </script>
 
-<section class="note-glossary" aria-label="Concepts">
-    <button class="toggle" bind:this={toggle} aria-expanded={open} onclick={toggleGlossary}>
+<section class={['note-glossary', {docked}]} aria-label="Concepts">
+    <button class="toggle" bind:this={toggle} aria-expanded={docked ? undefined : open}
+        aria-haspopup={docked ? 'dialog' : undefined} onclick={toggleGlossary}>
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <path d="m7 7 10 5-10 5M5 8v8"/><circle cx="5" cy="5" r="3"/><circle cx="19" cy="12" r="3"/><circle cx="5" cy="19" r="3"/>
         </svg>
         Concepts
-        <span aria-hidden="true">{open ? '−' : '+'}</span>
+        <span aria-hidden="true">{docked ? '↗' : open ? '−' : '+'}</span>
     </button>
-    {#if open}
+    {#if docked}
+        <dialog bind:this={glossary} aria-label="Concepts for {note.title || 'Untitled'}" onclose={() => open = false}>
+            <header>
+                <strong>Concepts</strong>
+                <span>{note.title || 'Untitled'}</span>
+                <button aria-label="Close concepts" onclick={() => glossary?.close()}><Icon name="close" /></button>
+            </header>
+            {#if open}{@render details()}{/if}
+        </dialog>
+    {:else if open}
+        {@render details()}
+    {/if}
+
+    {#snippet details()}
         <div class="details">
             {#if extraction.scope && (panel === 'running' || panel === 'watching')}
                 <strong>{extraction.scope.id === 0 ? 'Whole notebook' : 'This note'} · {extraction.scope.model}</strong>
@@ -103,11 +124,21 @@
                 <p>No saved concepts for this note.</p>
             {/if}
         </div>
-    {/if}
+    {/snippet}
 </section>
 
 <style>
     section { margin-block: 1.75rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); }
+    .docked { grid-column: 2; grid-row: -2; margin: 0; max-width: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: .3rem 1rem; }
+    .docked .toggle { max-width: 49rem; margin: auto; }
+    dialog { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 0; padding: 0; }
+    dialog[open] { display: flex; flex-direction: column; }
+    header { justify-content: flex-start; }
+    header strong { color: var(--accent); font-size: 1.2rem; }
+    header span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; color: var(--muted); }
+    header button { margin-left: auto; display: flex; }
+    dialog .details { overflow-y: auto; padding: 1.25rem clamp(1.5rem, 5vw, 5rem) 2rem; width: 100%; max-width: 84rem; margin-inline: auto; font-size: 1rem; }
+    dialog dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); column-gap: 1rem; }
     .toggle { display: flex; align-items: center; gap: .5rem; width: 100%; color: var(--accent); font-size: 1rem; min-height: 44px; scroll-margin-top: 1rem; }
     :global(dialog) .toggle { scroll-margin-top: 5rem; }
     .toggle span { margin-left: auto; font-size: 1.2rem; }

@@ -4,7 +4,9 @@
     import Markdown from './Markdown.svelte';
     import type { Note } from '../../bindings/ThothNotes/backend';
 
-    let { note, busy, edit, children }: { note: Note, busy: boolean, edit?: () => void, children?: Snippet } = $props();
+    let { note, busy, edit, children, inlineGlossary = true }: {
+        note: Note, busy: boolean, edit?: () => void, children?: Snippet, inlineGlossary?: boolean
+    } = $props();
     let tags = $derived([...new Set(note.tags?.map(tag => tag.name.trim()).filter(Boolean))]);
 
     function formatDate(value: string) {
@@ -29,4 +31,6 @@
     {@render children?.()}
     <Markdown content={note.content} />
 </article>
-{#key note.id}<Concepts {note} />{/key}
+{#if inlineGlossary}
+    {#key note.id}<Concepts {note} />{/key}
+{/if}
