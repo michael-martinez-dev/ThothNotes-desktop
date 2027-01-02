@@ -4,13 +4,13 @@
     import { follow, type Visit } from './utils/navigation';
     import Icon from './components/Icon.svelte';
     import { NotesHandler, type Note } from '../bindings/ThothNotes/backend';
-    import { draftFor, parseTags, searchableBody, type Draft } from './utils/notebook';
+    import { draftFor, parseTags, type Draft } from './utils/notebook';
     import NotebookTransfer from './components/NotebookTransfer.svelte';
     import NotesList from './components/NotesList.svelte';
     import NotesPage from './components/NotesPage.svelte';
     import Concepts from './components/Concepts.svelte';
     import NoteForm from './components/NoteForm.svelte';
-    import Recall from './components/Recall.svelte';
+    import RelatedNotes from './components/RelatedNotes.svelte';
 
     let notes = $state.raw<Note[]>([]);
     let selectedID = $state<number>();
@@ -30,6 +30,14 @@
     let reader: HTMLElement;
     let trail = $state<Visit[]>([]);
     let expanded = $state(false);
+    let discovery = $state(false);
+    let restorePosition: number | undefined;
+
+    function discoveryLoaded() {
+        // A returning mobile visit may have been taller than the loading state.
+        if (restorePosition !== undefined) reader.scrollTop = restorePosition;
+        restorePosition = undefined;
+    }
     let editPosition = 0;
     let previous = $derived(notes.find(note => note.id === trail.at(-1)?.id));
     let reading = $derived(!!selected || !!draft);
@@ -117,13 +125,15 @@
             }
             let scroll = 0;
             if (route === 'follow' && selected && note) {
-                const result = follow(trail, {id: selected.id, scroll: reader.scrollTop, expanded}, note.id);
+                const result = follow(trail, {id: selected.id, scroll: reader.scrollTop, expanded, discovery}, note.id);
                 trail = result.trail;
                 expanded = result.next.expanded;
+                discovery = result.next.discovery;
                 scroll = result.next.scroll;
             } else if (route === 'back') {
                 const visit = trail.pop();
                 expanded = visit?.expanded ?? false;
+                discovery = visit?.discovery ?? false;
                 scroll = visit?.scroll ?? 0;
             } else if (selected && note?.id === selected.id && (draft || edit)) {
                 if (edit) editPosition = reader.scrollTop;
@@ -131,8 +141,10 @@
             } else {
                 trail = [];
                 expanded = false;
+                discovery = false;
                 editPosition = 0;
             }
+            restorePosition = discovery && scroll ? scroll : undefined;
             selectedID = note?.id;
             draft = edit ? draftFor(note) : undefined;
             await tick();
@@ -178,6 +190,7 @@
                 selectedID = undefined;
                 trail = [];
                 expanded = false;
+                discovery = false;
             }
         } catch (err) {
             error = 'Could not delete note: ' + err;
@@ -242,11 +255,11 @@
         {#if draft}
             <NoteForm bind:draft bind:busy {dirty} {save} cancel={() => navigate(selected)} />
             {#if phone.current}
-                <Recall {notes} {selected} {draft} {busy} inline />
+                <RelatedNotes {notes} {selected} {draft} {busy} inline />
             {/if}
         {:else if selected && phone.current}
             <NotesPage note={selected} {busy}>
-                <Recall {notes} {selected} {busy} inline bind:expanded open={note => navigate(note, false, 'follow')} />
+                <RelatedNotes {notes} {selected} {busy} inline bind:expanded bind:discovery {discoveryLoaded} open={note => navigate(note, false, 'follow')} />
             </NotesPage>
         {:else if selected}
             <NotesPage note={selected} {busy} inlineGlossary={false} edit={() => navigate(selected, true)} />
@@ -277,16 +290,10 @@
         {#key selected.id}<Concepts note={selected} docked />{/key}
     {/if}
     <aside>
-        <Recall {notes} {selected} {draft} {busy} />
-        <h2>Important notes <span>{important.length}</span></h2>
-        {#each important as note (note.id)}
-            <button class="row" disabled={busy} onclick={() => navigate(note)}>
-                <strong>{note.title || 'Untitled'}</strong>
-                <small>{note.summary || searchableBody(note.content).slice(0,100)}</small>
-            </button>
-        {:else}
-            <p>Mark a note as important in the editor to keep it here.</p>
-        {/each}
+        <RelatedNotes {notes} {selected} {draft} {busy} />
+        {#if !selected && !draft}
+            <p class="hint">Open a note to explore Recall and Discovery.</p>
+        {/if}
     </aside>
     {/if}
 </div>

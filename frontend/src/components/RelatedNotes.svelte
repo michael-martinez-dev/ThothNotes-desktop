@@ -3,12 +3,13 @@
     import type { Note } from '../../bindings/ThothNotes/backend';
     import type { Draft } from '../utils/notebook';
     import { buildRecall } from '../utils/recall';
+    import Discovery from './Discovery.svelte';
     import Icon from './Icon.svelte';
     import NotesPage from './NotesPage.svelte';
 
-    let { notes, selected, draft, busy, open, inline = false, expanded = $bindable() }: {
+    let { notes, selected, draft, busy, open, inline = false, expanded = $bindable(), discovery = $bindable(), discoveryLoaded }: {
         notes: Note[], selected?: Note, draft?: Draft, busy: boolean,
-        open?: (note: Note) => void, inline?: boolean, expanded?: boolean
+        open?: (note: Note) => void, inline?: boolean, expanded?: boolean, discovery?: boolean, discoveryLoaded?: () => void
     } = $props();
 
     const recall = $derived(buildRecall(notes));
@@ -31,7 +32,9 @@
     const subject = $derived(draft ? (settled?.source === draft ? settled.value : undefined) : selected);
     const matches = $derived(subject ? recall(subject, selected?.id) : []);
 
-    async function preview(note: Note) {
+    let previewFrom = $state('Recall');
+    async function preview(note: Note, from = 'Recall') {
+        previewFrom = from;
         opened = note;
         await tick();
         reader.showModal();
@@ -68,9 +71,16 @@
     </section>
 {/if}
 
-<dialog class={{phone: inline}} bind:this={reader} aria-label="Recalled note" onclose={() => opened = undefined}>
+{#if selected && !draft}
+    {#key selected.id}
+        <Discovery {notes} {selected} {busy} {inline} bind:expanded={discovery} {discoveryLoaded}
+            follow={open ?? (note => preview(note, 'Discovery'))} />
+    {/key}
+{/if}
+
+<dialog class={{phone: inline}} bind:this={reader} aria-label={previewFrom === 'Recall' ? 'Recalled note' : 'Discovered note'} onclose={() => opened = undefined}>
     <div class="actions">
-        <strong>Recall</strong>
+        <strong>{previewFrom}</strong>
         <button class="quiet" onclick={() => reader.close()}>{draft ? 'Back to draft' : 'Back to note'}</button>
     </div>
     {#if opened}<NotesPage note={opened} {busy} />{/if}
@@ -91,8 +101,7 @@
     dialog .actions { position: sticky; top: 0; background: var(--bg); padding: .8rem 0;
         z-index: 1; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; }
     @media (max-width: 960px) {
-        section { grid-column: 2; grid-row: 1; background: var(--panel); max-height: 35vh;
-            padding: .35rem 1rem; margin: 0; overflow: auto; min-width: 0; }
+        section { padding: .35rem 0; margin: 0; }
     }
     section.inline { display: block; padding: .3rem; max-height: none; margin: 1rem 0 0;
         border: 1px solid var(--line); background: var(--panel); border-radius: .75rem; }

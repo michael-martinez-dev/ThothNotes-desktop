@@ -138,3 +138,37 @@ func TestOllamaServerAndConnectionErrors(t *testing.T) {
 		t.Fatalf("offline: %v", err)
 	}
 }
+
+func TestComparisonIsBoundedAndCanAbstain(t *testing.T) {
+	for _, tc := range []struct {
+		reply          string
+		invalid, empty bool
+	}{
+		{`{"explanation":"Both identify gaps.","limitation":"Only one tracks bytes."}`, false, false},
+		{`{"explanation":"","limitation":""}`, false, true},
+		{`{"explanation":"Both identify gaps."}`, true, false},
+		{`{"explanation":"Identical.","limitation":""}`, true, false},
+		{`not JSON`, true, false},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Messages      []struct{ Content string }
+				Think, Stream bool
+				Options       struct {
+					Limit int `json:"num_predict"`
+				}
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Think || req.Stream || req.Options.Limit != 192 || len(req.Messages) != 2 || req.Messages[1].Content != `{"here":"First passage.","there":"Second passage."}` {
+				t.Error("unexpected comparison request", err)
+			}
+			json.NewEncoder(w).Encode(map[string]any{"done": true, "message": map[string]string{"content": tc.reply}})
+		}))
+		o, _ := LocalModel("test:1")
+		o.endpoint = srv.URL
+		got, err := o.Compare(t.Context(), "First passage.", "Second passage.")
+		srv.Close()
+		if (err != nil) != tc.invalid || (err == nil && (got.Explanation == "") != tc.empty) {
+			t.Errorf("%q: %+v, %v", tc.reply, got, err)
+		}
+	}
+}

@@ -82,7 +82,7 @@ notebooks are independent.
 - Use **Notes** and **Important** to filter the notebook. Tap **+** to write.
 - Tap a note to read full screen. Use the star to toggle its importance or
   **Edit note** to make changes. Cancel or Android Back checks for unsaved edits.
-- Expand **Recall** below the summary and tap a match to follow it. The back
+- Expand **Recall** or **Discovery** below the summary and tap a match. The back
   arrow and Android Back retrace your steps, restoring the previous reading
   position and expanded section. Revisiting an earlier note resumes that visit.
 - **X** returns directly to the notebook, keeping your search, filter and list
@@ -187,7 +187,7 @@ entries and the editor's existing 12 MiB / 24 megapixel limits per image.
 ## Recall
 
 While you read or pause during writing, Recall looks for up to three other
-notes with overlapping terms. On wide windows look above Important notes.
+notes with overlapping terms. On wide windows look in the right sidebar.
 In a narrow desktop window, expand Recall above the editor. The panel stays hidden
 when there is no strong match.
 
@@ -202,7 +202,7 @@ generate connections, or modify notes or tags.
 ### Future exploration history
 
 Consider an optional, local history of the connections a reader chose to
-follow through Recall or future Discovery suggestions. A reader could retrace
+follow through Recall or Discovery suggestions. A reader could retrace
 a path across subjects and clear it when finished. Merely displaying a
 suggestion should never count as a visit. Today's back stack is temporary
 and does not write a history to the notebook.
@@ -324,13 +324,37 @@ abstraction and verbatim evidence of at least three words. The index caches
 completed passages (including empty results) by note, heading/text hash,
 model tag, weights digest and prompt revision. Editing a passage invalidates
 its suggestions. Completed suggestions persist after Stop. MiniLM embeds
-the name and abstraction separately from the original passage. Automated
-Discovery links are reserved for a later phase.
+the name and abstraction separately from the original passage.
 
 For the opt-in integration test, run
 `THOTH_TEST_OLLAMA=qwen3:4b go test -count=1 -v ./backend/knowledge -run TestLocalOllama`.
 It uses a fixed synthetic telemetry passage. Other tests use a local test
 server or an in-memory extractor.
+
+## Discovery (Phase 4D)
+
+Analyze at least two saved notes in **Concepts**, then open one in reading
+mode. Existing embedded concepts work without another analysis run. Look
+under **Recall** in the right sidebar, above the reader in a narrow desktop
+window, or below the summary on a phone. The **Important** filter remains
+in the notes list. Discovery compares the whole notebook even during a search.
+
+Each suggestion pairs the two concept names and their explanations. Select
+the card to preview the other note on desktop or follow it on mobile. Open
+**Compare passages** to check the source quotes. Browsing uses SQLite and
+does not start Ollama. **Explain with Ollama** explicitly sends just those
+quotes to the local model selected in Concepts. It asks for a shared mechanism
+and a limit of the analogy. The model may decline or misinterpret a link.
+Closing the comparison cancels the request. The answer is temporary.
+
+The matcher compares the current note's concept vectors to other notes'
+vectors with exact cosine similarity. It ignores deleted or changed passages,
+incompatible encoders and identical quotes. It keeps the strongest pair per
+note and returns up to three notes. The initial cutoffs are experimental.
+Scores from 0.52 up to 0.62 require a shared descriptive term outside the
+concept names. At 0.62 or above, paraphrases can match without shared terms.
+An empty panel is expected when no pair qualifies. No links or tags are
+written to your notes.
 
 ## Build and test
 
