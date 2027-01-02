@@ -92,6 +92,15 @@ func (t *NotebookTransfer) ImportCopy() (ArchiveReport, error) {
 }
 
 func (t *NotebookTransfer) Export() (ArchiveReport, error) {
+	return t.export(true)
+}
+
+// ExportNotesOnly writes the original format for older devices.
+func (t *NotebookTransfer) ExportNotesOnly() (ArchiveReport, error) {
+	return t.export(false)
+}
+
+func (t *NotebookTransfer) export(includeKnowledge bool) (ArchiveReport, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.reset()
@@ -124,7 +133,7 @@ func (t *NotebookTransfer) Export() (ArchiveReport, error) {
 	if err != nil {
 		return blank, err
 	}
-	report, err := t.store.export(f)
+	report, err := t.store.export(f, includeKnowledge)
 	if err == nil {
 		err = f.Sync()
 	}

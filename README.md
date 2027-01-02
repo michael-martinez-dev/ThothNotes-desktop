@@ -168,21 +168,50 @@ With the editor closed, use the archive button next to the theme toggle.
 Choose **Export notebook** and save a new `.thoth` file. On Android use the
 system document picker. Keep the file private. Backups are unencrypted.
 
-On the receiving device select **Choose .thoth file to import**, review the
-counts and conflicting titles, then choose **Import new notes**. Import only
-adds notes. It skips identical local content, including tags and Important.
-If a note with the same UUID has changed, the local version stays untouched.
-Check the other notebook before discarding the archive. These are manual
-snapshots. There is no synchronization, conflict resolution or deletion propagation.
+### Taking analysis to another device (Phase 4D.1)
 
-Each v1 ZIP holds a portable `notebook.json` snapshot of the saved notes,
-dates, tags, Important flags and stable UUIDs, plus one copy of each referenced
-image keyed by SHA-256. It excludes the SQLite schema, unrelated files, drafts,
-derived indexes and model settings. Search indexes rebuild locally. Original
-image filenames become content IDs. Export fails if a referenced image is
-missing or damaged. Raw `notes.db` files from the earlier test are unsupported.
-The limits are 32 MiB for the JSON, 512 MiB uncompressed overall, 10,000
-entries and the editor's existing 12 MiB / 24 megapixel limits per image.
+1. On the source device, finish analyzing at least two notes in **Concepts**.
+   Wait for the concepts to show **Embedded**. Export with **Include analysis**
+   checked. The result shows how many passages, concepts and embeddings were saved.
+2. On the receiving device use **Choose .thoth file to import**. Review the
+   counts and conflicts. Choose **Import notes and analysis** or, if the
+   notes already exist, **Import missing analysis**.
+3. Open a transferred note and check **Concepts** and **Discovery**.
+   Neither needs Ollama to browse existing results. Generating a new
+   explanation or analyzing changed passages still requires a local model.
+
+A copy exported before 4D.1 has no analysis. Export it again from the
+device where the concepts were generated. The new reader accepts both
+formats. Uncheck **Include analysis** for an older receiver or to leave
+out derived data. The exporter also uses the original format if there is
+no analysis to transfer.
+
+Import adds notes and fills missing analysis on identical copies without
+changing their text, timestamps, tags, Important flag or existing concepts.
+A changed note with the same UUID is skipped. If identical text and metadata
+match several local copies, only an exact UUID match can receive analysis.
+These are manual snapshots. There is no synchronization or deletion propagation.
+
+The original v1 ZIP stores saved notes, dates, tags, Important flags and
+stable UUIDs in `notebook.json`, plus one copy of each referenced image
+keyed by SHA-256. Version 2 adds `knowledge.json` with completed analysis
+runs, model provenance, quoted evidence, concept vectors and any available
+semantic search vectors. Only completed work travels. Pending vectors may
+still need indexing. Drafts, SQLite schemas, model weights, server settings
+and temporary explanations stay on the source device.
+
+Import checks the passage hashes against locally parsed Markdown, verifies
+quotes and checks embedding sizes and normalization. These checks cannot
+establish the truth of a model suggestion. Import backups from trusted
+sources. If the index or encoder version differs, only notes and images
+are imported and the preview explains why. Invalid analysis in the current
+format fails validation before import. Local index rows are rebuilt with
+the destination note IDs in the same transaction as the import.
+
+Original image filenames become content IDs. Export fails if a referenced
+image is missing or damaged. Raw `notes.db` files are unsupported. Limits
+are 32 MiB for the manifest, 64 MiB for analysis, 512 MiB uncompressed
+overall, 10,000 entries and 12 MiB / 24 megapixels per image.
 
 ## Recall
 

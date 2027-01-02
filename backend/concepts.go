@@ -144,6 +144,10 @@ func (w *indexWorker) analyze(ctx context.Context, provider knowledge.Extractor,
 
 func conceptText(name, abstraction string) string { return name + " — " + abstraction }
 
+func conceptKey(c knowledge.Concept) string {
+	return "concept:" + digest([]byte(semanticModel+"\x00"+conceptText(c.Name, c.Abstraction)))
+}
+
 func (w *indexWorker) record(ctx context.Context, jobID int64, p knowledge.Passage, rev, model string, items []knowledge.Concept) error {
 	tx, err := w.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -166,7 +170,7 @@ func (w *indexWorker) record(ctx context.Context, jobID int64, p knowledge.Passa
 		return err
 	}
 	for _, c := range items {
-		key := "concept:" + digest([]byte(semanticModel+"\x00"+conceptText(c.Name, c.Abstraction)))
+		key := conceptKey(c)
 		if _, err := tx.ExecContext(ctx, `INSERT INTO concepts(run_id,name,evidence,abstraction,embedding_key) VALUES (?,?,?,?,?)`,
 			run, c.Name, c.Evidence, c.Abstraction, key); err != nil {
 			return err
