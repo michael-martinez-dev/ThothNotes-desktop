@@ -112,7 +112,7 @@
     <div class="feedback" role="status">Searching by meaning…</div>
 {/if}
 {#if extraction.scope}
-    <div class="feedback">{extraction.message} <button class="quiet" onclick={stop}>Stop</button></div>
+    <div class="feedback">{extraction.message} {extraction.elapsed} <button class="quiet" onclick={stop}>Stop</button></div>
 {:else if extraction.error}
     <div class="feedback">Concepts paused. Open Concepts to retry. <button onclick={stop}>Dismiss</button></div>
 {/if}

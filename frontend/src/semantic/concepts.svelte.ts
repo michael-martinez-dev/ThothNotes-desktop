@@ -8,6 +8,8 @@ export const extraction = $state({
     scope: undefined as Scope | undefined,
     model: 'qwen3:4b',
     message: '',
+    elapsed: '',
+    upToDate: false,
     error: '',
     revision: 0
 });
@@ -15,33 +17,54 @@ export const extraction = $state({
 export function stop() {
     extraction.scope = undefined;
     extraction.message = '';
+    extraction.elapsed = '';
     extraction.error = '';
 }
 
 export async function analyze(client: ReturnType<typeof semanticClient>, scope: Scope, signal: AbortSignal) {
     extraction.error = '';
-    extraction.message = 'Checking local Ollama…';
+    extraction.elapsed = '';
+    extraction.upToDate = false;
+    let progress = '';
     try {
         while (!signal.aborted) {
+            extraction.message = progress + 'Waiting for Ollama…';
             const request = NotesHandler.AnalyzeNext(scope.model, scope.id);
-            const cancel = () => { void request.cancel(); };
+            // Ollama sends the entire result at once. Report elapsed time,
+            // never an estimated completion percentage.
+            const start = Date.now();
+            const timer = setInterval(() => {
+                const seconds = Math.max(0, Math.floor((Date.now() - start) / 1000));
+                extraction.elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+            }, 1000);
+            const cancel = () => { clearInterval(timer); void request.cancel(); };
             signal.addEventListener('abort', cancel, {once: true});
-            const result = await request.finally(() => signal.removeEventListener('abort', cancel));
+            const result = await request.finally(() => {
+                clearInterval(timer);
+                signal.removeEventListener('abort', cancel);
+            });
             if (signal.aborted) return;
+            extraction.elapsed = '';
             const inputs = result.inputs ?? [];
-            if (inputs.length) await client.saveVectors(inputs, signal);
+            if (inputs.length) {
+                extraction.message = 'Embedding concepts…';
+                await client.saveVectors(inputs, signal);
+            }
             if (signal.aborted) return;
             extraction.revision++;
-            extraction.message = `Concepts · ${result.completed} of ${result.total} passages`;
+            progress = `${result.completed} of ${result.total} passages checked · `;
             if (result.waiting) {
+                extraction.message = 'Waiting for the notebook index…';
                 await new Promise(resolve => setTimeout(resolve, 500));
             } else if (result.completed >= result.total && inputs.length < 8) {
+                extraction.upToDate = true;
                 extraction.message = `Up to date · ${result.total} passages checked`;
                 return;
             }
         }
     } catch (error) {
         if (signal.aborted) return;
+        extraction.elapsed = '';
         extraction.error = String(error).replace(/^.*Bound method returned an error: /, '');
         extraction.message = '';
         extraction.scope = undefined;

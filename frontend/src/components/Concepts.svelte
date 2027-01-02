@@ -33,10 +33,11 @@
         <span>{open ? '−' : '+'}</span>
     </button>
     {#if open}
-        <div class="content">
+        <div class="details">
             {#if extraction.scope}
                 <strong>{extraction.scope.id === 0 ? 'Whole notebook' : extraction.scope.id === note.id ? 'This note' : 'Another note'} · {extraction.scope.model}</strong>
-                <p role="status">{extraction.message}</p>
+                <p><span role="status">{extraction.message}</span> <span role="timer">{extraction.elapsed}</span></p>
+                {#if extraction.elapsed}<small>Loading the model and analyzing a passage can take several minutes.</small>{/if}
                 <button class="quiet" onclick={stop}>Stop analysis</button>
             {:else}
                 <p>Send saved passages to Ollama on this device, including changes and imports until you stop or quit. Choose one note or the entire notebook.</p>
@@ -59,7 +60,7 @@
                         <small>{item.model} · {item.embedded ? 'Embedded' : 'Embedding pending'}</small>
                     </div>
                 {/each}
-            {:else}
+            {:else if !extraction.error && (!extraction.scope || extraction.upToDate)}
                 <p>No supported concepts saved yet.</p>
             {/if}
         </div>
@@ -70,13 +71,15 @@
     section { margin: .6rem 0 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--panel); overflow-wrap: anywhere; }
     .toggle { display: flex; align-items: center; gap: .5rem; width: 100%; color: var(--accent); font-size: 1rem; min-height: 44px; }
     .toggle span { margin-left: auto; font-size: 1.2rem; }
-    .content { padding: 0 1rem 1rem; font-size: .94rem; }
+    .details { padding: 0 1rem 1rem; font-size: .94rem; }
+    [role=timer] { font-variant-numeric: tabular-nums; color: var(--ink); }
     p, small, label { color: var(--muted); }
     p { margin: .5rem 0; }
     input { max-width: 22rem; }
     .options { display: flex; flex-wrap: wrap; gap: .55rem; margin: .8rem 0; }
+    small + button { display: block; margin-top: .6rem; }
     .concept { margin-top: .75rem; padding: .9rem; border-radius: .55rem; background: var(--bg); }
     .concept p { color: var(--ink); }
     blockquote { margin: .4rem 0; padding-left: .8rem; border-left: 2px solid var(--accent); color: var(--muted); }
-    [role=alert] { color: var(--danger); }
+    [role=alert] { color: var(--danger); padding: 0; }
 </style>

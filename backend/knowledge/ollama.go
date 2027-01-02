@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
@@ -16,14 +18,17 @@ import (
 // No user-supplied URL, environment proxy, redirects or automatic model pulls.
 // Trust only an Ollama server the user runs on this device.
 var localClient = &http.Client{
-	Timeout:       2 * time.Minute,
-	Transport:     &http.Transport{Proxy: nil, IdleConnTimeout: 30 * time.Second},
+	Transport: &http.Transport{
+		DialContext:     (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+		IdleConnTimeout: 30 * time.Second,
+	},
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
 type Ollama struct {
 	model    string
 	endpoint string
+	client   *http.Client
 }
 
 var modelTag = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._/-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
@@ -33,10 +38,20 @@ func LocalModel(name string) (*Ollama, error) {
 	if !modelTag.MatchString(name) || len(name) > 120 || strings.Contains(strings.ToLower(name), "cloud") {
 		return nil, errors.New("enter a local model and tag, e.g. qwen3:4b")
 	}
-	return &Ollama{name, "http://127.0.0.1:11434"}, nil
+	return &Ollama{model: name, endpoint: "http://127.0.0.1:11434", client: localClient}, nil
 }
 
 func (o *Ollama) call(ctx context.Context, path string, payload any, out any) error {
+	// A non-streaming chat may be silent through both a cold model load and
+	// CPU inference. Keep the model lookup short and preserve Stop on both.
+	timeout := 15 * time.Second
+	timeoutErr := errors.New("Ollama took too long to list local models. Check the service and retry.")
+	if path == "/api/chat" {
+		timeout = 20 * time.Minute
+		timeoutErr = errors.New("Ollama took longer than 20 minutes on this passage. Retry or choose a smaller local model.")
+	}
+	ctx, cancel := context.WithTimeoutCause(ctx, timeout, timeoutErr)
+	defer cancel()
 	method := http.MethodGet
 	var body io.Reader
 	if payload != nil {
@@ -52,16 +67,29 @@ func (o *Ollama) call(ctx context.Context, path string, payload any, out any) er
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := localClient.Do(req)
+	resp, err := o.client.Do(req)
 	if err != nil {
-		return errors.New("local Ollama did not respond. Check that it is running on this device")
+		if cause := context.Cause(ctx); cause != nil {
+			return cause
+		}
+		var op *net.OpError
+		if errors.As(err, &op) && op.Op == "dial" {
+			return errors.New("Cannot connect to Ollama. Check that it is running on this device.")
+		}
+		return errors.New("The connection to Ollama was interrupted. Check its logs and retry.")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return errors.New("Ollama could not process this request. Check the installed model and structured output support")
+		return fmt.Errorf("Ollama returned HTTP %d. Check its logs and the installed model.", resp.StatusCode)
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil || json.Unmarshal(b, out) != nil {
+	if cause := context.Cause(ctx); cause != nil {
+		return cause
+	}
+	if err != nil {
+		return errors.New("The connection to Ollama closed before the response was complete. Retry analysis.")
+	}
+	if json.Unmarshal(b, out) != nil {
 		return errors.New("invalid Ollama response")
 	}
 	return nil

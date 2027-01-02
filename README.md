@@ -279,6 +279,13 @@ GGUF model. There is no remote API option or automatic download. On Android,
 Ollama must run on the phone itself. A Windows service may be unreachable
 from a WSL app if they have separate loopback interfaces.
 
+The model list check has a 15-second timeout. Loading the model and generating
+a response can take several minutes on a phone, so Thoth allows up to 20
+minutes per passage. The timer shows elapsed time for the current request.
+You can stop at any time. If a passage times out, retry the note or select
+a smaller installed model. Retrying with the same model reuses completed
+passages and resumes with the unfinished ones.
+
 Thoth requests up to two concepts per passage with structured output, thinking
 disabled and a 384-token generation cap. Each concept needs a name, a short
 abstraction and verbatim evidence of at least three words. The index caches
