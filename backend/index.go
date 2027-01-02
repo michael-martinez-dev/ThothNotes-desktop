@@ -163,6 +163,20 @@ func (j indexJob) publish(ctx context.Context, db *sql.DB, chunks []knowledge.Ch
 		return err
 	}
 	defer tx.Rollback()
+	if err := j.publishTx(ctx, tx, chunks, passages); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Notebook imports publish the same derived rows inside their existing
+// transaction so no reader can see a half-restored index.
+type indexTx interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	PrepareContext(context.Context, string) (*sql.Stmt, error)
+}
+
+func (j indexJob) publishTx(ctx context.Context, tx indexTx, chunks, passages []knowledge.Chunk) error {
 	// Claim and publish atomically. A newer edit, a delete, or a second
 	// worker completing the same job makes this result obsolete.
 	result, err := tx.ExecContext(ctx, `UPDATE indexing_jobs SET indexed_version=?, attempts=0, retry_at=0
@@ -191,8 +205,5 @@ func (j indexJob) publish(ctx context.Context, db *sql.DB, chunks []knowledge.Ch
         (SELECT content_hash FROM note_chunks WHERE note_id=?)`, j.noteID, j.noteID); err != nil {
 		return err
 	}
-	if err := j.syncPassages(ctx, tx, passages); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return j.syncPassages(ctx, tx, passages)
 }

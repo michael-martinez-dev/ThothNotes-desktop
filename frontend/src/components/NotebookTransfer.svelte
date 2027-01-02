@@ -1,5 +1,6 @@
 <script lang="ts">
     import { NotebookTransfer as transfer, type ArchiveReport } from '../../bindings/ThothNotes/backend';
+    import { extraction } from '../semantic/concepts.svelte';
 
     let { disabled, reload }: { disabled: boolean, reload: () => Promise<void> } = $props();
     let dialog: HTMLDialogElement;
@@ -7,6 +8,13 @@
     let busy = $state(false);
     let status = $state('');
     let error = $state('');
+    let includeAnalysis = $state(true);
+
+    function analysisSummary(report: ArchiveReport) {
+        if (report.incompatible) return 'Analysis skipped because this version uses a different index or embedding model.';
+        if (!report.runs && !report.vectors) return '';
+        return [`${report.runs} passages`, `${report.concepts} concepts`, `${report.vectors} embeddings`].join(' · ');
+    }
 
     // Android's document provider opens a stream, not a writable path.
     async function mobileSave(name: string) {
@@ -39,12 +47,13 @@
                 status = '';
             } else if (action === 'import') {
                 const report = await transfer.ImportCopy();
-                status = `Added ${report.notes}. Skipped ${report.duplicates} duplicates and ${report.conflicts?.length ?? 0} conflicts.`;
+                status = `Added ${report.notes} notes. Skipped ${report.duplicates} duplicates and ${report.conflicts?.length ?? 0} conflicts. ${analysisSummary(report)}`;
                 await reload();
+                if (report.runs || report.vectors) extraction.revision++;
             } else {
-                const report = await transfer.Export();
+                const report = await (includeAnalysis ? transfer.Export() : transfer.ExportNotesOnly());
                 const saved = !report.cancelled && (!report.mobileFile || await mobileSave(report.mobileFile));
-                status = saved ? `Backup saved · ${report.notes} notes · ${report.images} images` : 'Export cancelled.';
+                status = saved ? [`Backup saved · ${report.notes} notes · ${report.images} images`, analysisSummary(report)].filter(Boolean).join(' · ') : 'Export cancelled.';
             }
         } catch (e) {
             status = '';
@@ -67,14 +76,23 @@
     <h2>Notebook transfer</h2>
     {#if preview}
         <p><strong>{preview.notes} new notes</strong> · {preview.images} images in archive</p>
-        <p>{preview.duplicates} duplicates will be skipped. Existing notes stay unchanged.</p>
+        {#if preview.runs || preview.vectors}
+            <p><strong>Analysis to import</strong><br/>{analysisSummary(preview)}</p>
+        {:else if preview.incompatible}
+            <p>{analysisSummary(preview)}</p>
+        {/if}
+        <p>{preview.duplicates} identical notes. Missing analysis can be added without replacing your notes or existing concepts.</p>
         {#if preview.conflicts?.length}
             <strong>Different versions skipped</strong>
             <ul>{#each preview.conflicts as title}<li>{title || 'Untitled'}</li>{/each}</ul>
         {/if}
-        <button class="primary" disabled={busy || !preview.notes} onclick={() => run('import')}>Import new notes</button>
+        <button class="primary" disabled={busy || !(preview.notes || preview.runs || preview.vectors)} onclick={() => run('import')}>
+            {preview.notes ? (preview.runs || preview.vectors ? 'Import notes and analysis' : 'Import new notes') : 'Import missing analysis'}
+        </button>
     {:else}
         <p>A .thoth backup contains your notes, tags and attached images. Keep it private. The file is unencrypted.</p>
+        <label><input type="checkbox" disabled={busy} bind:checked={includeAnalysis} /> Include analysis</label>
+        <p class="hint">{includeAnalysis ? 'Bring saved concepts and embeddings to another device. Requires Thoth 4D.1 or later to import.' : 'Export the original format for older versions of Thoth.'}</p>
         <button class="primary" disabled={busy} onclick={() => run('export')}>Export notebook</button>
         <button class="quiet" disabled={busy} onclick={() => run('preview')}>Choose .thoth file to import</button>
     {/if}
@@ -87,6 +105,8 @@
     dialog { width: min(92vw, 26rem); max-height: 85vh; }
     h2 { margin: 0 0 .6rem; }
     p, ul { color: var(--muted); overflow-wrap: anywhere; }
+    label { display: flex; gap: .55rem; align-items: center; cursor: pointer; min-height: 2.5rem; }
+    .hint { margin: 0 0 .55rem; font-size: .88rem; }
     dialog button { width: 100%; margin-top: .55rem; min-height: 44px; }
     [role=status], [role=alert] { margin: .8rem 0 0; color: var(--accent); }
     [role=alert] { color: var(--danger); }

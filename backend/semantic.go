@@ -79,7 +79,7 @@ func semanticPassages(chunks []knowledge.Chunk) []knowledge.Chunk {
 
 // Old rows are invisible as soon as the edit replaces indexing_jobs.id.
 // Reattach unchanged hashes to the new job without recomputing their vectors.
-func (j indexJob) syncPassages(ctx context.Context, tx *sql.Tx, passages []knowledge.Chunk) error {
+func (j indexJob) syncPassages(ctx context.Context, tx indexTx, passages []knowledge.Chunk) error {
 	if _, err := tx.ExecContext(ctx, "UPDATE semantic_passages SET job_id=0 WHERE note_id=?", j.noteID); err != nil {
 		return err
 	}

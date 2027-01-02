@@ -93,13 +93,24 @@ func references(n portableNote) []string {
 	return refs
 }
 
-func (s *Store) export(w io.Writer) (ArchiveReport, error) {
+func (s *Store) export(w io.Writer, includeKnowledge bool) (ArchiveReport, error) {
 	var r ArchiveReport
 	if err := s.open(); err != nil {
 		return r, err
 	}
 	var m notebookFile
-	if err := s.db.Transaction(func(tx *gorm.DB) error { var err error; m, err = snapshot(tx); return err }); err != nil {
+	var analysis []byte
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		m, err = snapshot(tx)
+		if err == nil && includeKnowledge {
+			analysis, err = encodeKnowledge(tx, m.Notes, &r)
+			if len(analysis) > 0 {
+				m.Version = 2
+			}
+		}
+		return err
+	}); err != nil {
 		return r, err
 	}
 	data, err := json.Marshal(m)
@@ -110,10 +121,11 @@ func (s *Store) export(w io.Writer) (ArchiveReport, error) {
 		return r, errors.New("notebook metadata and text exceed 32 MiB")
 	}
 	z := zip.NewWriter(w)
-	total := 0
+	total, entries := 0, 0
 	put := func(name string, b []byte) error {
 		total += len(b)
-		if total > maxArchive || r.Images+1 > maxFiles {
+		entries++
+		if total > maxArchive || entries > maxFiles {
 			return errors.New("archive exceeds 512 MiB or 10,000 entries")
 		}
 		f, err := z.Create(name)
@@ -125,6 +137,11 @@ func (s *Store) export(w io.Writer) (ArchiveReport, error) {
 	}
 	if err := put(manifestPath, data); err != nil {
 		return r, err
+	}
+	if len(analysis) > 0 {
+		if err := put(knowledgePath, analysis); err != nil {
+			return r, err
+		}
 	}
 	seen := map[string]bool{}
 	for _, n := range m.Notes {
@@ -151,7 +168,9 @@ func (s *Store) export(w io.Writer) (ArchiveReport, error) {
 type openedArchive struct {
 	*zip.ReadCloser
 	notebookFile
-	images map[string]*zip.File
+	images       map[string]*zip.File
+	analysis     map[string]*noteKnowledge
+	incompatible bool
 }
 
 func readEntry(f *zip.File, limit int) ([]byte, error) {
@@ -180,7 +199,7 @@ func (a *openedArchive) image(hash string) ([]byte, string, error) {
 }
 
 // No archive paths are extracted. Only generated content-addressed image
-// names are written. SQLite schemas and derived search data never cross devices.
+// names are written. The database schema never comes from an archive.
 func openArchive(path string) (*openedArchive, error) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxArchive+(8<<20) {
@@ -201,7 +220,7 @@ func openArchive(path string) (*openedArchive, error) {
 		return nil, errors.New("too many archive entries")
 	}
 	total := uint64(0)
-	var manifest *zip.File
+	var manifest, analysis *zip.File
 	for _, f := range z.File {
 		if !f.Mode().IsRegular() || f.UncompressedSize64 > maxArchive-total {
 			return nil, errors.New("unexpected or oversized archive entry")
@@ -209,6 +228,10 @@ func openArchive(path string) (*openedArchive, error) {
 		total += f.UncompressedSize64
 		if f.Name == manifestPath && manifest == nil {
 			manifest = f
+			continue
+		}
+		if f.Name == knowledgePath && analysis == nil {
+			analysis = f
 			continue
 		}
 		h, found := strings.CutPrefix(f.Name, "images/")
@@ -226,7 +249,7 @@ func openArchive(path string) (*openedArchive, error) {
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	if d.Decode(&a.notebookFile) != nil || d.Decode(new(any)) != io.EOF || a.Version != 1 || a.Notes == nil {
+	if d.Decode(&a.notebookFile) != nil || d.Decode(new(any)) != io.EOF || (a.Version != 1 && a.Version != 2) || (a.Version == 2) != (analysis != nil) || a.Notes == nil {
 		return nil, errors.New("unsupported or invalid Thoth notebook")
 	}
 	ids, refs := map[string]bool{}, map[string]bool{}
@@ -242,6 +265,15 @@ func openArchive(path string) (*openedArchive, error) {
 			refs[h] = true
 		}
 	}
+	if analysis != nil {
+		data, err := readEntry(analysis, maxKnowledge)
+		if err != nil {
+			return nil, err
+		}
+		if err := a.decodeKnowledge(data); err != nil {
+			return nil, err
+		}
+	}
 	if len(refs) != len(a.images) {
 		return nil, errors.New("unreferenced image in archive")
 	}
@@ -255,12 +287,16 @@ func openArchive(path string) (*openedArchive, error) {
 }
 
 type ArchiveReport struct {
-	Notes      int      `json:"notes"`
-	Images     int      `json:"images"`
-	Duplicates int      `json:"duplicates"`
-	Conflicts  []string `json:"conflicts"`
-	Cancelled  bool     `json:"cancelled"`
-	MobileFile string   `json:"mobileFile"`
+	Runs         int      `json:"runs"`
+	Concepts     int      `json:"concepts"`
+	Vectors      int      `json:"vectors"`
+	Incompatible bool     `json:"incompatible"`
+	Notes        int      `json:"notes"`
+	Images       int      `json:"images"`
+	Duplicates   int      `json:"duplicates"`
+	Conflicts    []string `json:"conflicts"`
+	Cancelled    bool     `json:"cancelled"`
+	MobileFile   string   `json:"mobileFile"`
 }
 
 func (n portableNote) fingerprint() string {
@@ -275,32 +311,64 @@ func (n portableNote) fingerprint() string {
 	return digest(data)
 }
 
-func (a *openedArchive) plan(tx *gorm.DB) (ArchiveReport, []portableNote, error) {
-	r := ArchiveReport{Images: len(a.images)}
+type plannedNote struct {
+	portableNote
+	existing  string
+	knowledge *noteKnowledge
+}
+
+func (a *openedArchive) plan(tx *gorm.DB) (ArchiveReport, []plannedNote, error) {
+	r := ArchiveReport{Images: len(a.images), Incompatible: a.incompatible}
 	local, err := snapshot(tx)
 	if err != nil {
 		return r, nil, err
 	}
-	ids, contents := map[string]string{}, map[string]bool{}
+	ids, contents := map[string]string{}, map[string]string{}
 	for _, n := range local.Notes {
 		fp := n.fingerprint()
 		ids[n.UUID] = fp
-		contents[fp] = true
-	}
-	var add []portableNote
-	for _, n := range a.Notes {
-		fp := n.fingerprint()
-		switch {
-		case ids[n.UUID] != "" && ids[n.UUID] != fp:
-			r.Conflicts = append(r.Conflicts, n.Title)
-		case contents[fp]:
-			r.Duplicates++
-		default:
-			add = append(add, n)
+		if _, exists := contents[fp]; exists {
+			// Ambiguous identical copies require an exact UUID match.
+			contents[fp] = ""
+		} else {
+			contents[fp] = n.UUID
 		}
 	}
-	r.Notes = len(add)
-	return r, add, nil
+	var plan []plannedNote
+	claimed := map[string]bool{}
+	for _, n := range a.Notes {
+		fp := n.fingerprint()
+		if original, found := ids[n.UUID]; found && original != fp {
+			r.Conflicts = append(r.Conflicts, n.Title)
+			continue
+		}
+		k := a.analysis[n.UUID]
+		target, duplicate := contents[fp]
+		if duplicate {
+			r.Duplicates++
+			if ids[n.UUID] == fp {
+				target = n.UUID
+			} else if _, exact := a.analysis[target]; exact {
+				continue
+			}
+			if k == nil || target == "" || claimed[target] {
+				continue
+			}
+			claimed[target] = true
+			prior, err := savedKnowledge(tx, target)
+			if err != nil {
+				return r, nil, err
+			}
+			k = k.missing(prior)
+		} else {
+			r.Notes++
+		}
+		if k != nil {
+			k.count(&r)
+		}
+		plan = append(plan, plannedNote{n, target, k})
+	}
+	return r, plan, nil
 }
 
 func (s *Store) importArchive(a *openedArchive) (ArchiveReport, error) {
@@ -314,14 +382,21 @@ func (s *Store) importArchive(a *openedArchive) (ArchiveReport, error) {
 	var report ArchiveReport
 	var created []string
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		var add []portableNote
+		var add []plannedNote
 		var err error
 		report, add, err = a.plan(tx)
 		if err != nil {
 			return err
 		}
 		seen := map[string]bool{}
-		for _, n := range add {
+		for _, item := range add {
+			n := item.portableNote
+			if item.existing != "" {
+				if err := item.knowledge.restore(tx, n, item.existing); err != nil {
+					return err
+				}
+				continue
+			}
 			note := Note{Title: n.Title, Summary: n.Summary, Content: n.Content, Important: n.Important, CreatedDate: n.Created, UpdatedDate: n.Updated}
 			var tags []Tag
 			for _, name := range n.Tags {
@@ -335,6 +410,9 @@ func (s *Store) importArchive(a *openedArchive) (ArchiveReport, error) {
 				return err
 			}
 			if err := tx.Exec("UPDATE note_identity SET uuid=? WHERE note_id=?", n.UUID, note.ID).Error; err != nil {
+				return err
+			}
+			if err := item.knowledge.restore(tx, n, n.UUID); err != nil {
 				return err
 			}
 			for _, hash := range references(n) {
